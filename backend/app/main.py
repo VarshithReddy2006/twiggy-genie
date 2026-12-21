@@ -9,6 +9,7 @@ from backend.app.database import SessionLocal, init_db
 from backend.app.mcp.server import MCPBearerAuthMiddleware, create_mcp_server
 from backend.app.models import Restaurant
 from backend.app.routers.auth import auth_router, eval_router
+from backend.app.routers.chat import chat_router
 from backend.app.routers.commerce import commerce_router
 from backend.app.seed import seed_database
 
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(eval_router)
     app.include_router(commerce_router)
+    app.include_router(chat_router)
     return app
 
 
