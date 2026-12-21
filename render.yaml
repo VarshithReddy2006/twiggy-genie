@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    env: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: ORDER_SIM_INTERVAL_SECONDS
+        value: "12"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATA_DIR
+        value: /app/data
