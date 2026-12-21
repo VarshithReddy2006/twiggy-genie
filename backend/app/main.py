@@ -8,6 +8,7 @@ from backend.app.config import settings
 from backend.app.database import SessionLocal, init_db
 from backend.app.models import Restaurant
 from backend.app.routers.auth import auth_router, eval_router
+from backend.app.routers.commerce import commerce_router
 from backend.app.seed import seed_database
 
 
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(eval_router)
+    app.include_router(commerce_router)
     return app
 
 
