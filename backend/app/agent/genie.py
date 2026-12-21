@@ -643,7 +643,30 @@ def _run_deterministic_agent(
         if chosen_dish:
             break
 
-    # If budget too tight after delivery fee, pick cheapest safe dish for transparency
+    # If budget is specified and nothing fits including delivery fee, NEVER silently violate max_total!
+    if not chosen_dish and restaurants and max_price is not None:
+        cheapest_candidate = None
+        cheapest_rest = None
+        for r in restaurants:
+            menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": r["id"]}, res)
+            safe = [d for d in menu.get("dishes", []) if d.get("safe_for_user", True)]
+            if safe:
+                top_cheap = min(safe, key=lambda x: x["price"])
+                if cheapest_candidate is None or top_cheap["price"] < cheapest_candidate["price"]:
+                    cheapest_candidate = top_cheap
+                    cheapest_rest = r
+        if cheapest_candidate and cheapest_rest:
+            sub = cheapest_candidate["price"] * qty
+            fee = 0 if sub >= settings.FREE_DELIVERY_THRESHOLD else settings.DELIVERY_FEE
+            res.reply = (
+                f"I couldn't find a safe match in **{user.city}** within **₹{max_price}** total (including ₹{fee} delivery fee). "
+                f"The closest safe option is **{cheapest_candidate['name']}** from **{cheapest_rest['name']}** at "
+                f"**₹{cheapest_candidate['price']}** (total **₹{sub + fee}** with delivery). "
+                "Would you like me to add that instead, or try a different cuisine?"
+            )
+            return res
+
+    # If no explicit budget was given and dish list was empty, pick cheapest safe dish
     if not chosen_dish and restaurants:
         r = restaurants[0]
         menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": r["id"]}, res)
