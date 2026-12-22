@@ -83,3 +83,23 @@ def test_suggestions_and_chat_history(client):
     assert len(hist) == 2
     client.delete("/api/chat/history", headers=h)
     assert client.get("/api/chat/history", headers=h).json()["messages"] == []
+
+
+def test_provider_chain_orders_groq_then_nemotron(monkeypatch):
+    from backend.app.agent.genie import _build_provider_chain
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "groq")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_dummy")
+    monkeypatch.setattr(settings, "NEMOTRON_API_KEY", "nvapi_dummy")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+
+    chain = _build_provider_chain()
+    assert [label for label, _ in chain] == ["groq", "nemotron"]
+    assert chain[0][1]["base_url"] == "https://api.groq.com/openai/v1"
+    assert chain[1][1]["base_url"] == "https://integrate.api.nvidia.com/v1"
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "nemotron")
+    chain2 = _build_provider_chain()
+    assert [label for label, _ in chain2] == ["nemotron", "groq"]

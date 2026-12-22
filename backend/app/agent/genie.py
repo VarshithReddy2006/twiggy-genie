@@ -811,12 +811,17 @@ def _run_openai_compat_agent(
     history: list[dict] | None,
     usual: dict[str, Any] | None,
     res: AgentTurnResult,
+    *,
+    provider_label: str,
+    api_key: str,
+    base_url: str,
+    model: str,
 ) -> AgentTurnResult:
     from openai import OpenAI
 
-    client_kwargs: dict[str, Any] = {"api_key": settings.OPENAI_API_KEY}
-    if settings.OPENAI_BASE_URL:
-        client_kwargs["base_url"] = settings.OPENAI_BASE_URL
+    client_kwargs: dict[str, Any] = {"api_key": api_key, "timeout": 30.0}
+    if base_url:
+        client_kwargs["base_url"] = base_url
     client = OpenAI(**client_kwargs)
 
     tools = [{"type": "function", "function": t} for t in TOOL_DECLARATIONS]
@@ -829,13 +834,14 @@ def _run_openai_compat_agent(
 
     total_in = 0
     total_out = 0
-    res.mode = f"openai-compat:{settings.OPENAI_MODEL}"
+    res.mode = f"{provider_label}:{model}"
 
     for _step in range(6):
         completion = client.chat.completions.create(
-            model=settings.OPENAI_MODEL,
+            model=model,
             messages=messages,
             tools=tools,
+            tool_choice="auto",
             temperature=0.2,
         )
         if completion.usage:
@@ -852,7 +858,20 @@ def _run_openai_compat_agent(
                 res.asked_clarifying_question = True
             return res
 
-        messages.append(msg.model_dump(exclude_none=True))
+        messages.append(
+            {
+                "role": "assistant",
+                "content": msg.content or "",
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                    }
+                    for tc in msg.tool_calls
+                ],
+            }
+        )
         for tc in msg.tool_calls:
             try:
                 args = json.loads(tc.function.arguments or "{}")
@@ -874,6 +893,50 @@ def _run_openai_compat_agent(
     return res
 
 
+def _build_provider_chain() -> list[tuple[str, dict[str, str]]]:
+    """Ordered LLM failover chain: respects LLM_PROVIDER preference, then tries remaining keys."""
+    available: dict[str, tuple[str, dict[str, str]]] = {}
+    if settings.GROQ_API_KEY:
+        available["groq"] = (
+            "groq",
+            {
+                "api_key": settings.GROQ_API_KEY,
+                "base_url": settings.GROQ_BASE_URL,
+                "model": settings.GROQ_MODEL,
+            },
+        )
+    if settings.NEMOTRON_API_KEY:
+        available["nemotron"] = (
+            "nemotron",
+            {
+                "api_key": settings.NEMOTRON_API_KEY,
+                "base_url": settings.NEMOTRON_BASE_URL,
+                "model": settings.NEMOTRON_MODEL,
+            },
+        )
+    if settings.GEMINI_API_KEY:
+        available["gemini"] = ("gemini", {})
+    if settings.OPENAI_API_KEY:
+        available["openai"] = (
+            "openai-compat",
+            {
+                "api_key": settings.OPENAI_API_KEY,
+                "base_url": settings.OPENAI_BASE_URL,
+                "model": settings.OPENAI_MODEL,
+            },
+        )
+
+    preferred = settings.LLM_PROVIDER.lower()
+    order = [preferred, "groq", "nemotron", "gemini", "openai"]
+    chain: list[tuple[str, dict[str, str]]] = []
+    seen: set[str] = set()
+    for name in order:
+        if name in available and name not in seen:
+            seen.add(name)
+            chain.append(available[name])
+    return chain
+
+
 def run_genie_turn(
     db: Session,
     user: User,
@@ -884,7 +947,7 @@ def run_genie_turn(
     persist_messages: bool = True,
     force_deterministic: bool = False,
 ) -> AgentTurnResult:
-    """Execute one Genie agent turn using the exact same MCP tool handlers."""
+    """Execute one Genie agent turn using the exact same MCP tool handlers with multi-provider failover."""
     t0 = time.perf_counter()
     res = AgentTurnResult(reply="")
     usual = get_user_usual_service(db, user)
@@ -893,26 +956,38 @@ def run_genie_turn(
         db.add(ChatMessage(user_id=user.id, role="user", content=message, tool_calls_json="[]"))
         db.commit()
 
-    # Use live LLM when configured; gracefully fall back to deterministic planner if unavailable
+    # Walk configured LLM provider chain (Groq -> Nemotron -> Gemini -> OpenAI -> deterministic fallback)
+    errors: list[str] = []
+    answered = False
     if not force_deterministic:
-        if settings.LLM_PROVIDER == "gemini" and settings.GEMINI_API_KEY:
+        for label, cfg in _build_provider_chain():
             try:
-                res = _run_gemini_agent(db, user, message, history, usual, res)
+                attempt = AgentTurnResult(reply="")
+                if label == "gemini":
+                    res = _run_gemini_agent(db, user, message, history, usual, attempt)
+                else:
+                    res = _run_openai_compat_agent(
+                        db,
+                        user,
+                        message,
+                        history,
+                        usual,
+                        attempt,
+                        provider_label=label,
+                        api_key=cfg["api_key"],
+                        base_url=cfg["base_url"],
+                        model=cfg["model"],
+                    )
+                answered = True
+                break
             except Exception as exc:
-                res = AgentTurnResult(reply="")
-                res = _run_deterministic_agent(db, user, message, history, confirm_high_value, res)
-                res.mode = f"deterministic-fallback(gemini_err:{type(exc).__name__})"
-        elif settings.OPENAI_API_KEY:
-            try:
-                res = _run_openai_compat_agent(db, user, message, history, usual, res)
-            except Exception as exc:
-                res = AgentTurnResult(reply="")
-                res = _run_deterministic_agent(db, user, message, history, confirm_high_value, res)
-                res.mode = f"deterministic-fallback(openai_err:{type(exc).__name__})"
-        else:
-            res = _run_deterministic_agent(db, user, message, history, confirm_high_value, res)
-    else:
+                errors.append(f"{label}:{type(exc).__name__}")
+
+    if not answered:
+        res = AgentTurnResult(reply="")
         res = _run_deterministic_agent(db, user, message, history, confirm_high_value, res)
+        if errors:
+            res.mode = f"deterministic-fallback({','.join(errors)})"
 
     res.cart = serialize_cart(db, user)
     res.latency_ms = int((time.perf_counter() - t0) * 1000)

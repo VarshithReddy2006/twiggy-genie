@@ -13,6 +13,8 @@ TEST_DB_PATH = ROOT / "test_twiggy.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH}"
 os.environ["ORDER_SIM_INTERVAL_SECONDS"] = "0.2"
 os.environ["JWT_SECRET"] = "test-secret-twiggy-genie-2026-hmac-sha256-long-key"
+os.environ["GROQ_API_KEY"] = ""
+os.environ["NEMOTRON_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
 
