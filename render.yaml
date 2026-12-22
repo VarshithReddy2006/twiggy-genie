@@ -14,13 +14,13 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-120b
       - key: NEMOTRON_API_KEY
         sync: false
       - key: NEMOTRON_BASE_URL
         value: https://integrate.api.nvidia.com/v1
       - key: NEMOTRON_MODEL
-        value: nvidia/nemotron-3.5-super-120b-a12b
+        value: nvidia/nemotron-3.5-lightning-30b-a3b
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

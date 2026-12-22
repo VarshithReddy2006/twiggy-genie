@@ -28,12 +28,12 @@ class Settings:
     # Primary: Groq (OpenAI-compatible)
     GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
     GROQ_BASE_URL: str = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
-    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
     # Fallback: NVIDIA Nemotron via NVIDIA NIM (OpenAI-compatible)
     NEMOTRON_API_KEY: str = os.getenv("NEMOTRON_API_KEY", "")
     NEMOTRON_BASE_URL: str = os.getenv("NEMOTRON_BASE_URL", "https://integrate.api.nvidia.com/v1")
-    NEMOTRON_MODEL: str = os.getenv("NEMOTRON_MODEL", "nvidia/nemotron-3.5-super-120b-a12b")
+    NEMOTRON_MODEL: str = os.getenv("NEMOTRON_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
 
     # Optional: Gemini / generic OpenAI-compatible fallback
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
