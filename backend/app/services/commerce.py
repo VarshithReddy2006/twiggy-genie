@@ -38,6 +38,34 @@ _ORDER_EVENT_NOTES = {
 # In-memory SSE subscriber queues keyed by order_id
 _order_subscribers: dict[str, list[asyncio.Queue]] = {}
 _simulator_tasks: dict[str, asyncio.Task] = {}
+# The application's event loop, bound at startup. Sync endpoints (FastAPI threadpool) and the chat
+# agent (asyncio.to_thread) run in worker threads with no running loop, so they hand work to this loop.
+_app_loop: asyncio.AbstractEventLoop | None = None
+
+
+def bind_app_event_loop(loop: asyncio.AbstractEventLoop | None) -> None:
+    global _app_loop
+    _app_loop = loop
+
+
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+
+def _call_in_app_loop(fn, *args) -> bool:
+    """Run fn(*args) on the app loop: directly if we are on it, else thread-safely. Returns False if no loop."""
+    running = _running_loop()
+    if running is not None:
+        fn(*args)
+        return True
+    loop = _app_loop
+    if loop is None or loop.is_closed():
+        return False
+    loop.call_soon_threadsafe(fn, *args)
+    return True
 
 
 def subscribe_order(order_id: str) -> asyncio.Queue:
@@ -55,6 +83,11 @@ def unsubscribe_order(order_id: str, q: asyncio.Queue) -> None:
 
 
 def _broadcast_order_event(order_id: str, event_payload: dict[str, Any]) -> None:
+    # asyncio.Queue is not thread-safe: deliver on the loop that owns the SSE consumers.
+    _call_in_app_loop(_broadcast_now, order_id, event_payload)
+
+
+def _broadcast_now(order_id: str, event_payload: dict[str, Any]) -> None:
     for q in list(_order_subscribers.get(order_id, [])):
         try:
             q.put_nowait(event_payload)
@@ -425,10 +458,18 @@ def add_to_cart_service(db: Session, user: User, dish_id: str, quantity: int = 1
 
 
 def update_cart_item_service(db: Session, user: User, dish_id: str, quantity: int) -> dict[str, Any]:
+    if quantity < 0 or quantity > 50:
+        raise GuardrailViolation("INVALID_QUANTITY", "Quantity must be between 0 and 50 (0 removes the dish).", status_code=400)
     cart = _get_or_create_cart(db, user)
     item = db.query(CartItem).filter(CartItem.cart_id == cart.id, CartItem.dish_id == dish_id.strip().upper()).first()
     if not item:
         raise GuardrailViolation("ITEM_NOT_IN_CART", f"Dish '{dish_id}' is not in your cart.", status_code=404)
+    if quantity > 0:
+        # Re-check guardrails before keeping/raising a quantity (profile or restaurant status may have changed).
+        dish = db.get(Dish, item.dish_id)
+        restaurant = db.get(Restaurant, dish.restaurant_id) if dish else None
+        if dish and restaurant:
+            validate_add_to_cart(db, user, restaurant, dish)
     if quantity <= 0:
         db.delete(item)
     else:
@@ -515,26 +556,50 @@ def preview_order_service(db: Session, user: User) -> dict[str, Any]:
 
 
 def _schedule_order_simulator(order_id: str) -> None:
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
+    """Start the lifecycle task for an order from any thread (REST threadpool, chat worker, MCP loop)."""
+    _call_in_app_loop(_start_simulator_task, order_id)
+
+
+def _start_simulator_task(order_id: str) -> None:
+    task = _simulator_tasks.get(order_id)
+    if task is not None and not task.done():
         return
-    if order_id in _simulator_tasks and not _simulator_tasks[order_id].done():
-        return
-    _simulator_tasks[order_id] = loop.create_task(_simulate_order_lifecycle(order_id))
+    _simulator_tasks[order_id] = asyncio.get_running_loop().create_task(_simulate_order_lifecycle(order_id))
+
+
+def resume_inflight_orders() -> int:
+    """Restart lifecycle tasks for orders left in a non-terminal state (e.g. after a server restart)."""
+    with SessionLocal() as db:
+        ids = [o.id for o in db.query(Order).filter(Order.status.in_(ORDER_SEQUENCE[:-1])).all()]
+    for oid in ids:
+        _schedule_order_simulator(oid)
+    return len(ids)
 
 
 async def _simulate_order_lifecycle(order_id: str) -> None:
     interval = max(0.05, settings.ORDER_SIM_INTERVAL_SECONDS)
-    for next_status in ORDER_SEQUENCE[1:]:
+    with SessionLocal() as db:
+        order = db.get(Order, order_id)
+        if not order or order.status not in ORDER_SEQUENCE[:-1]:
+            return
+        remaining = ORDER_SEQUENCE[ORDER_SEQUENCE.index(order.status) + 1 :]
+    for next_status in remaining:
         await asyncio.sleep(interval)
         with SessionLocal() as db:
             order = db.get(Order, order_id)
             if not order or order.status in ("CANCELLED", "DELIVERED"):
                 return
             now = datetime.now(timezone.utc)
-            order.status = next_status
-            order.status_updated_at = now
+            prev_status = ORDER_SEQUENCE[ORDER_SEQUENCE.index(next_status) - 1]
+            # Compare-and-set: a concurrent cancel must win over the simulator (no lost update).
+            updated = (
+                db.query(Order)
+                .filter(Order.id == order_id, Order.status == prev_status)
+                .update({Order.status: next_status, Order.status_updated_at: now}, synchronize_session=False)
+            )
+            if updated != 1:
+                db.rollback()
+                return
             ev = OrderEvent(
                 order_id=order.id,
                 status=next_status,
@@ -687,8 +752,20 @@ def cancel_order_service(db: Session, user: User, order_id: str) -> dict[str, An
             status_code=409,
         )
     now = datetime.now(timezone.utc)
-    order.status = "CANCELLED"
-    order.status_updated_at = now
+    # Compare-and-set against the simulator: only cancel if the order is still in a cancellable state.
+    updated = (
+        db.query(Order)
+        .filter(Order.id == order.id, Order.status.in_(CANCELLABLE_STATUSES))
+        .update({Order.status: "CANCELLED", Order.status_updated_at: now}, synchronize_session=False)
+    )
+    if updated != 1:
+        db.rollback()
+        db.refresh(order)
+        raise GuardrailViolation(
+            "ORDER_NOT_CANCELLABLE",
+            f"Order '{order.id}' cannot be cancelled once it is {order.status}.",
+            status_code=409,
+        )
     ev = OrderEvent(order_id=order.id, status="CANCELLED", note=_ORDER_EVENT_NOTES["CANCELLED"], timestamp=now)
     db.add(ev)
     db.commit()

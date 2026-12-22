@@ -101,11 +101,14 @@ def test_order_simulator_advances_status(client, db_session):
     order_id = client.post("/api/orders", headers=h, json={"confirmation_id": conf["confirmation_id"]}).json()["order_id"]
 
     # Wait briefly for fast test ticks (0.2s per step)
-    time.sleep(0.7)
-    tracked = client.get(f"/api/orders/{order_id}", headers=h).json()
-    statuses = [e["status"] for e in tracked["events"]]
-    assert statuses[0] == "PLACED"
-    assert len(statuses) >= 1  # Background loop ran inside TestClient async portal
+    deadline = time.time() + 5
+    while True:
+        tracked = client.get(f"/api/orders/{order_id}", headers=h).json()
+        statuses = [e["status"] for e in tracked["events"]]
+        if tracked["status"] == "DELIVERED" or time.time() > deadline:
+            break
+        time.sleep(0.2)
+    assert statuses == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
     assert client.get("/api/orders/usual", headers=h).json()["usual"]["order_id"] == order_id
 
 

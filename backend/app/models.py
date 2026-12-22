@@ -166,3 +166,37 @@ class ChatMessage(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     tool_calls_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GroupOrder(Base):
+    __tablename__ = "group_orders"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)  # e.g. GRP-7K4M
+    host_user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    host_first_name: Mapped[str] = mapped_column(String(64), nullable=False, default="Host")
+    restaurant_id: Mapped[str | None] = mapped_column(String(16), ForeignKey("restaurants.id"), nullable=True)
+    city: Mapped[str] = mapped_column(String(80), nullable=False, default="Bengaluru")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPEN", index=True)
+    linked_order_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("orders.id"), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    items: Mapped[list["GroupOrderItem"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", order_by="GroupOrderItem.id"
+    )
+
+
+class GroupOrderItem(Base):
+    __tablename__ = "group_order_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_order_id: Mapped[str] = mapped_column(String(16), ForeignKey("group_orders.id"), nullable=False, index=True)
+    participant_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    participant_diet: Mapped[str] = mapped_column(String(32), nullable=False, default="nonveg")
+    participant_allergens_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    dish_id: Mapped[str] = mapped_column(String(16), ForeignKey("dishes.id"), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group: Mapped["GroupOrder"] = relationship(back_populates="items")
+    dish: Mapped["Dish"] = relationship()

@@ -12,6 +12,7 @@ from backend.app.models import ChatMessage, User
 from backend.app.schemas import ChatRequest
 from backend.app.security import get_current_user
 from backend.app.services.commerce import get_user_usual_service
+from backend.app.services.weather import get_city_weather
 
 chat_router = APIRouter(prefix="/api", tags=["chat"])
 
@@ -19,7 +20,8 @@ chat_router = APIRouter(prefix="/api", tags=["chat"])
 @chat_router.get("/suggestions")
 def suggestions(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     usual = get_user_usual_service(db, current_user)
-    return get_time_of_day_suggestions(current_user, usual)
+    weather = get_city_weather(current_user.lat, current_user.lng, city=current_user.city)
+    return get_time_of_day_suggestions(current_user, usual, weather=weather)
 
 
 @chat_router.get("/chat/history")
@@ -69,8 +71,12 @@ async def chat_stream(
             .limit(12)
             .all()
         )
-        history = [{"role": m.role, "content": m.content} for m in reversed(prior)]
+        history = [
+            {"role": m.role, "content": m.content, "tool_calls": json.loads(m.tool_calls_json or "[]")}
+            for m in reversed(prior)
+        ]
 
+    weather = get_city_weather(current_user.lat, current_user.lng, city=current_user.city)
     result = await asyncio.to_thread(
         run_genie_turn,
         db,
@@ -79,6 +85,8 @@ async def chat_stream(
         history=history,
         confirm_high_value=req.confirm_high_value,
         persist_messages=True,
+        language=req.language,
+        weather=weather,
     )
 
     async def event_stream():
@@ -125,6 +133,9 @@ async def chat_stream(
                     "latency_ms": result.latency_ms,
                     "tool_call_count": len(result.tool_calls),
                     "estimated_cost_usd": result.estimated_cost_usd,
+                    "input_tokens": result.input_tokens,
+                    "output_tokens": result.output_tokens,
+                    "failover_errors": result.failover_errors,
                     "high_value_warning": result.high_value_warning,
                     "refused_unsafe": result.refused_unsafe,
                 }

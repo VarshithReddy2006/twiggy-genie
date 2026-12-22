@@ -130,6 +130,18 @@ export interface ToolTrace {
   summary?: string
 }
 
+export type ChatLanguage = 'auto' | 'en' | 'hinglish'
+
+export interface WeatherInfo {
+  city: string
+  temp_c: number
+  condition: string
+  icon: string
+  bucket: 'rainy' | 'hot' | 'cool' | 'mild'
+  is_day?: boolean
+  source?: string
+}
+
 export interface ChatMsg {
   id: string
   role: 'user' | 'assistant'
@@ -140,11 +152,14 @@ export interface ChatMsg {
   mode?: string
   latencyMs?: number
   streaming?: boolean
+  voiceSource?: string | null
+  groupCode?: string | null
 }
 
 export interface SuggestionsPayload {
   meal_slot: string
   city: string
+  weather?: WeatherInfo | null
   chips: string[]
   usual: {
     order_id: string
@@ -153,4 +168,56 @@ export interface SuggestionsPayload {
     items: CartItem[]
     total: number
   } | null
+}
+
+export interface GroupOrderItem {
+  id: number
+  participant_name: string
+  participant_diet: Diet
+  participant_allergens: string[]
+  dish_id: string
+  name: string
+  veg_type: string
+  jain_friendly: boolean
+  spice_level: number
+  dish_allergens: string[]
+  unit_price: number
+  quantity: number
+  line_total: number
+}
+
+export interface GroupParticipant {
+  name: string
+  diet: Diet
+  allergens: string[]
+  subtotal: number
+  item_count: number
+  items: GroupOrderItem[]
+}
+
+export interface GroupOrderView {
+  code: string
+  share_path: string
+  host_name: string
+  city: string
+  status: 'OPEN' | 'LOCKED' | 'ORDERED' | 'CANCELLED' | 'EXPIRED'
+  linked_order_id: string | null
+  expires_at: string | null
+  restaurant: {
+    id: string
+    name: string
+    city: string
+    cuisine: string
+    is_open: boolean
+    rating: number
+  } | null
+  items: GroupOrderItem[]
+  participants: GroupParticipant[]
+  participant_count: number
+  item_count: number
+  subtotal: number
+  delivery_fee: number
+  total: number
+  eta_minutes: number | null
+  requires_high_value_confirmation: boolean
 }

@@ -1,6 +1,8 @@
 import type {
   CartState,
+  ChatLanguage,
   Dish,
+  GroupOrderView,
   OrderPreview,
   OrderRecord,
   Restaurant,
@@ -105,12 +107,84 @@ export const api = {
     apiFetch<{ restaurant: Restaurant; dishes: Dish[]; filtered_out_unsafe_count: number }>(
       `/api/restaurants/${restaurant_id}/menu?include_unsafe=${includeUnsafe}`,
     ),
+
+  transcribeVoice: async (blob: Blob, filename = 'clip.webm') => {
+    const token = getStoredToken()
+    const form = new FormData()
+    form.append('file', blob, filename)
+    const res = await fetch(`${API_BASE}/api/voice/transcribe`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const err = new Error(data?.detail || `Transcription failed (${res.status})`) as Error & { status?: number }
+      err.status = res.status
+      throw err
+    }
+    return data as { text: string; provider: string }
+  },
+
+  createGroup: (restaurant_id?: string | null) =>
+    apiFetch<GroupOrderView>('/api/groups', {
+      method: 'POST',
+      body: JSON.stringify({ restaurant_id: restaurant_id || null }),
+    }),
+
+  myGroups: () => apiFetch<{ groups: GroupOrderView[] }>('/api/groups'),
+
+  getGroup: (code: string) => apiFetch<GroupOrderView>(`/api/groups/${code}`),
+
+  groupRestaurants: (code: string) =>
+    apiFetch<{ restaurants: Array<{ id: string; name: string; cuisine: string; rating: number; city: string; is_open: boolean }> }>(
+      `/api/groups/${code}/restaurants`,
+    ),
+
+  groupMenu: (code: string, restaurant_id: string, diet: string, allergens: string[]) =>
+    apiFetch<{ restaurant: any; dishes: Dish[] }>(
+      `/api/groups/${code}/menu/${restaurant_id}?diet=${encodeURIComponent(diet)}&allergens=${encodeURIComponent(allergens.join(','))}`,
+    ),
+
+  addGroupItem: (
+    code: string,
+    payload: {
+      participant_name: string
+      participant_diet: string
+      participant_allergens: string[]
+      dish_id: string
+      quantity?: number
+    },
+  ) =>
+    apiFetch<GroupOrderView>(`/api/groups/${code}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, quantity: payload.quantity ?? 1 }),
+    }),
+
+  removeGroupItem: (code: string, itemId: number, participantName?: string) =>
+    apiFetch<GroupOrderView>(
+      `/api/groups/${code}/items/${itemId}${participantName ? `?participant_name=${encodeURIComponent(participantName)}` : ''}`,
+      { method: 'DELETE' },
+    ),
+
+  checkoutGroup: (code: string) =>
+    apiFetch<OrderPreview & { group_code: string; cross_member_warnings?: string[] }>(
+      `/api/groups/${code}/checkout`,
+      { method: 'POST' },
+    ),
+
+  placeGroupOrder: (code: string, confirmation_id: string, confirm_high_value = false) =>
+    apiFetch<OrderRecord>(`/api/groups/${code}/place`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmation_id, confirm_high_value }),
+    }),
 }
 
 export async function streamChat(
   message: string,
   opts: {
     confirmHighValue?: boolean
+    language?: ChatLanguage
     onEvent: (event: string, data: any) => void
   },
 ) {
@@ -124,6 +198,7 @@ export async function streamChat(
     body: JSON.stringify({
       message,
       confirm_high_value: Boolean(opts.confirmHighValue),
+      language: opts.language || 'auto',
     }),
   })
   if (!res.ok || !res.body) {
@@ -154,6 +229,47 @@ export async function streamChat(
       }
     }
   }
+}
+
+export function subscribeGroupStream(
+  code: string,
+  onEvent: (event: string, data: GroupOrderView) => void,
+): () => void {
+  const controller = new AbortController()
+  ;(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/groups/${code}/stream`, { signal: controller.signal })
+      if (!res.ok || !res.body) return
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const blocks = buffer.split('\n\n')
+        buffer = blocks.pop() || ''
+        for (const block of blocks) {
+          let ev = 'message'
+          let dataStr = ''
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim()
+            else if (line.startsWith('data:')) dataStr += line.slice(5).trim()
+          }
+          if (dataStr) {
+            try {
+              onEvent(ev, JSON.parse(dataStr))
+            } catch {
+              // ignore keepalive
+            }
+          }
+        }
+      }
+    } catch {
+      // aborted
+    }
+  })()
+  return () => controller.abort()
 }
 
 export function subscribeOrderStream(

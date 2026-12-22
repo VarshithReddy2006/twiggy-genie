@@ -1,22 +1,44 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
   LogOut,
+  Mic,
   Send,
   ShieldCheck,
   Sparkles,
   Terminal,
   Trash2,
   UserCog,
+  Users,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
-import { api, getStoredToken, setStoredToken, streamChat, subscribeOrderStream } from './api'
+import {
+  api,
+  getStoredToken,
+  setStoredToken,
+  streamChat,
+  subscribeGroupStream,
+  subscribeOrderStream,
+} from './api'
 import AuthScreen from './components/AuthScreen'
+import GroupOrderPage from './components/GroupOrderPage'
 import McpModal from './components/McpModal'
 import OrderPreviewCard from './components/OrderPreviewCard'
 import ProfileModal from './components/ProfileModal'
 import SidePanel from './components/SidePanel'
 import ToolTraceCard from './components/ToolTraceCard'
-import type { CartState, ChatMsg, OrderPreview, OrderRecord, SuggestionsPayload, UserProfile } from './types'
+import VoiceButton from './components/VoiceButton'
+import type {
+  CartState,
+  ChatLanguage,
+  ChatMsg,
+  GroupOrderView,
+  OrderPreview,
+  OrderRecord,
+  SuggestionsPayload,
+  UserProfile,
+} from './types'
 
 function renderSimpleMarkdown(text: string) {
   const parts = text.split(/(\*\*.*?\*\*)/g)
@@ -31,7 +53,29 @@ function renderSimpleMarkdown(text: string) {
   )
 }
 
+function speakText(raw: string, lang: ChatLanguage) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  window.speechSynthesis.cancel()
+  const clean = raw
+    .replace(/\*\*/g, '')
+    .replace(/[#_`]/g, '')
+    .replace(/₹/g, 'rupees ')
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
+    .trim()
+  if (!clean) return
+  const utter = new SpeechSynthesisUtterance(clean)
+  utter.lang = lang === 'hinglish' ? 'en-IN' : 'en-IN'
+  utter.rate = 1.02
+  window.speechSynthesis.speak(utter)
+}
+
 export default function App() {
+  // Public shareable group-order route (/group/GRP-XXXX) works with NO login!
+  const groupMatch = window.location.pathname.match(/^\/group\/([A-Za-z0-9-]+)\/?$/)
+  if (groupMatch) {
+    return <GroupOrderPage code={groupMatch[1].toUpperCase()} />
+  }
+
   const [user, setUser] = useState<UserProfile | null>(null)
   const [booting, setBooting] = useState(true)
   const [messages, setMessages] = useState<ChatMsg[]>([])
@@ -43,8 +87,18 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'cart' | 'orders' | 'browse'>('cart')
   const [showProfile, setShowProfile] = useState(false)
   const [showMcp, setShowMcp] = useState(false)
+  const [language, setLanguage] = useState<ChatLanguage>('auto')
+  const [readAloud, setReadAloud] = useState(false)
+  const [activeGroup, setActiveGroup] = useState<GroupOrderView | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const orderStreamsRef = useRef<Record<string, () => void>>({})
+  const groupStreamRef = useRef<(() => void) | null>(null)
+
+  function showToast(msg: string) {
+    setToast(msg)
+    setTimeout(() => setToast(null), 3500)
+  }
 
   useEffect(() => {
     const tok = getStoredToken()
@@ -61,31 +115,44 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return
-    Promise.all([api.cart(), api.orders(), api.suggestions(), api.history()])
-      .then(([c, o, s, h]) => {
+    Promise.all([api.cart(), api.orders(), api.suggestions(), api.history(), api.myGroups()])
+      .then(([c, o, s, h, g]) => {
         setCart(c)
         setOrders(o.orders)
         setSuggestions(s)
-        setMessages(
-          h.messages.map((m) => ({
-            id: String(m.id),
-            role: m.role,
-            content: m.content,
-            toolCalls: m.tool_calls || [],
-          })),
-        )
+        const restored: ChatMsg[] = h.messages.map((m) => ({
+          id: String(m.id),
+          role: m.role,
+          content: m.content,
+          toolCalls: m.tool_calls || [],
+        }))
+        setMessages((prev) => (prev.length ? prev : restored))
         o.orders.forEach((ord) => ensureOrderStream(ord))
+        const openGrp = g.groups?.find((x) => x.status === 'OPEN')
+        if (openGrp) bindGroup(openGrp)
       })
       .catch(() => {})
     return () => {
       Object.values(orderStreamsRef.current).forEach((unsub) => unsub())
       orderStreamsRef.current = {}
+      groupStreamRef.current?.()
+      groupStreamRef.current = null
     }
   }, [user?.id])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, sending])
+
+  function bindGroup(grp: GroupOrderView) {
+    setActiveGroup(grp)
+    groupStreamRef.current?.()
+    if (grp.status === 'OPEN') {
+      groupStreamRef.current = subscribeGroupStream(grp.code, (_ev, data) => {
+        setActiveGroup(data)
+      })
+    }
+  }
 
   function ensureOrderStream(order: OrderRecord) {
     if (order.status === 'DELIVERED' || order.status === 'CANCELLED') return
@@ -104,7 +171,6 @@ export default function App() {
               : o,
           ),
         )
-        // Push live status update into chat (G3)!
         setMessages((prev) => [
           ...prev,
           {
@@ -123,26 +189,35 @@ export default function App() {
     orderStreamsRef.current[order.order_id] = unsub
   }
 
-  async function sendMessage(text: string, opts?: { confirmHighValue?: boolean }) {
+  async function sendMessage(text: string, opts?: { confirmHighValue?: boolean; voiceSource?: string }) {
     const trimmed = text.trim()
     if (!trimmed || sending) return
     setInput('')
     setSending(true)
 
-    const userMsg: ChatMsg = { id: `u-${Date.now()}`, role: 'user', content: trimmed, toolCalls: [] }
+    const userMsg: ChatMsg = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+      toolCalls: [],
+      voiceSource: opts?.voiceSource || null,
+    }
     const asstId = `a-${Date.now() + 1}`
     const asstMsg: ChatMsg = { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true }
     setMessages((prev) => [...prev, userMsg, asstMsg])
 
+    let fullText = ''
     try {
       await streamChat(trimmed, {
         confirmHighValue: opts?.confirmHighValue,
+        language,
         onEvent: (ev, data) => {
           if (ev === 'tool_result') {
             setMessages((prev) =>
               prev.map((m) => (m.id === asstId ? { ...m, toolCalls: [...m.toolCalls, data] } : m)),
             )
           } else if (ev === 'token') {
+            fullText += data.text
             setMessages((prev) =>
               prev.map((m) => (m.id === asstId ? { ...m, content: m.content + data.text } : m)),
             )
@@ -165,6 +240,7 @@ export default function App() {
           }
         },
       })
+      if (readAloud && fullText) speakText(fullText, language)
       api.suggestions().then(setSuggestions).catch(() => {})
     } catch (err: any) {
       setMessages((prev) =>
@@ -179,12 +255,50 @@ export default function App() {
     }
   }
 
-  async function handleConfirmPreview(preview: OrderPreview) {
+  async function handleStartGroupOrder() {
+    try {
+      const grp = await api.createGroup(cart?.restaurant?.id || null)
+      bindGroup(grp)
+      setActiveTab('cart')
+      const shareUrl = `${window.location.origin}/group/${grp.code}`
+      navigator.clipboard?.writeText(shareUrl).catch(() => {})
+      showToast(`Group ${grp.code} created! Link copied to clipboard.`)
+    } catch (err: any) {
+      showToast(err.message || 'Could not start group order')
+    }
+  }
+
+  async function handleCheckoutGroup(code: string) {
+    try {
+      const preview = await api.checkoutGroup(code)
+      const warnings = preview.cross_member_warnings?.length
+        ? `\n\n⚠️ Note for host: ${preview.cross_member_warnings.join('; ')}`
+        : ''
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `gpv-${Date.now()}`,
+          role: 'assistant',
+          content: `Group order **${code}** ready for checkout — review everyone's split and confirm below:${warnings}`,
+          toolCalls: [{ name: 'preview_order', ok: true, summary: `Group ${code} total ₹${preview.total}` }],
+          preview,
+          groupCode: code,
+        },
+      ])
+    } catch (err: any) {
+      showToast(err.message || 'Group checkout failed')
+    }
+  }
+
+  async function handleConfirmPreview(preview: OrderPreview, groupCode?: string | null) {
     setSending(true)
     try {
-      const placed = await api.placeOrder(preview.confirmation_id, preview.requires_second_confirmation)
+      const placed = groupCode
+        ? await api.placeGroupOrder(groupCode, preview.confirmation_id, preview.requires_second_confirmation)
+        : await api.placeOrder(preview.confirmation_id, preview.requires_second_confirmation)
       setOrders((prev) => [placed, ...prev.filter((o) => o.order_id !== placed.order_id)])
       setCart(await api.cart())
+      if (groupCode) setActiveGroup((g) => (g && g.code === groupCode ? { ...g, status: 'ORDERED', linked_order_id: placed.order_id } : g))
       setActiveTab('orders')
       ensureOrderStream(placed)
       setMessages((prev) => [
@@ -224,11 +338,13 @@ export default function App() {
   }
 
   function handleLogout() {
+    window.speechSynthesis?.cancel()
     setStoredToken(null)
     setUser(null)
     setMessages([])
     setCart(null)
     setOrders([])
+    setActiveGroup(null)
   }
 
   if (booting) {
@@ -243,11 +359,13 @@ export default function App() {
     return <AuthScreen onAuthed={(u) => setUser(u)} />
   }
 
+  const weather = suggestions?.weather
+
   return (
     <div className="h-screen flex flex-col bg-[#FFFBF7] overflow-hidden">
-      {/* Header */}
-      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Header matching approved mockup */}
+      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-3 md:px-4 flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
             <UtensilsCrossed className="w-4 h-4" />
           </div>
@@ -255,16 +373,61 @@ export default function App() {
             <div className="font-extrabold text-sm text-slate-900 leading-none">
               Twiggy <span className="text-orange-600">Genie</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+            <div className="hidden xl:block text-[10px] text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded font-semibold mt-0.5">
               MCP Streamable HTTP · Guardrails in Code
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* B2: Auto | EN | Hinglish toggle */}
+          <div className="hidden md:flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200 text-[11px] font-semibold">
+            {(['auto', 'en', 'hinglish'] as ChatLanguage[]).map((l) => (
+              <button
+                key={l}
+                onClick={() => setLanguage(l)}
+                className={`px-2.5 py-1 rounded-full transition capitalize ${
+                  language === l
+                    ? 'bg-white text-orange-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {l === 'en' ? 'EN' : l === 'hinglish' ? 'Hinglish' : 'Auto'}
+              </button>
+            ))}
+          </div>
+
+          {/* B1: Read Aloud Toggle */}
+          <button
+            onClick={() => {
+              if (readAloud) window.speechSynthesis?.cancel()
+              setReadAloud((v) => !v)
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition ${
+              readAloud
+                ? 'bg-orange-50 border-orange-300 text-orange-700'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+            title="Auto-read Genie replies aloud"
+          >
+            {readAloud ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span className="hidden lg:inline">Read Aloud</span>
+          </button>
+
+          {/* B3: Group Order button */}
+          <button
+            onClick={handleStartGroupOrder}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold transition"
+            title="Start a shared group order link"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Group Order</span>
+          </button>
+
+          {/* Safety profile pill */}
           <button
             onClick={() => setShowProfile(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition"
+            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span className="capitalize">{user.diet}</span>
@@ -276,7 +439,7 @@ export default function App() {
                 <span className="text-red-700">no {user.allergens.join(', ')}</span>
               </>
             )}
-            <UserCog className="w-3.5 h-3.5 ml-0.5 opacity-60" />
+            <UserCog className="w-3 h-3 ml-0.5 opacity-60" />
           </button>
 
           <button
@@ -284,12 +447,12 @@ export default function App() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
           >
             <Terminal className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">MCP Connect</span>
+            <span className="hidden xl:inline">MCP Connect</span>
           </button>
 
           <button
             onClick={handleResetChat}
-            className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
             title="Clear chat history"
           >
             <Trash2 className="w-4 h-4" />
@@ -297,7 +460,7 @@ export default function App() {
 
           <button
             onClick={handleLogout}
-            className="p-2 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50"
+            className="p-1.5 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50"
             title="Log out"
           >
             <LogOut className="w-4 h-4" />
@@ -305,23 +468,60 @@ export default function App() {
         </div>
       </header>
 
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
+          {toast}
+        </div>
+      )}
+
       {/* Main Split Workspace */}
       <div className="flex-1 grid lg:grid-cols-[1fr_390px] min-h-0">
         {/* Chat Column */}
         <main className="flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-5">
-            {messages.length === 0 && (
-              <div className="max-w-xl mx-auto py-8 text-center">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold mb-4">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {suggestions?.meal_slot || 'Ready to order'} in {user.city}
+          {/* B4: Weather + Time-of-Day strip always visible at top */}
+          {suggestions && (
+            <div className="shrink-0 px-4 md:px-8 pt-3">
+              <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl px-3.5 py-2 flex items-center gap-2.5 overflow-x-auto shadow-sm">
+                <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 pr-2.5 border-r border-slate-200">
+                  {weather ? (
+                    <>
+                      <span>{weather.icon}</span>
+                      <span>
+                        {weather.temp_c}°C · {weather.condition}
+                      </span>
+                      <span className="text-slate-400">·</span>
+                    </>
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-orange-500" />
+                  )}
+                  <span>
+                    {suggestions.meal_slot} in {user.city}
+                  </span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {suggestions.chips.slice(0, 2).map((chip) => (
+                    <button
+                      key={chip}
+                      onClick={() => sendMessage(chip)}
+                      className="shrink-0 px-3 py-1 rounded-full bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-300 text-[11px] font-semibold text-slate-700 transition"
+                    >
+                      {chip}
+                    </button>
+                  ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-y-auto px-4 md:px-8 py-5 space-y-5">
+            {messages.length === 0 && (
+              <div className="max-w-xl mx-auto py-6 text-center">
                 <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                   What are you craving today, {user.name.split(' ')[0]}?
                 </h2>
                 <p className="text-sm text-slate-500 mt-2">
-                  Try English or Hinglish. Every dish is filtered against your{' '}
-                  <strong className="text-slate-700">{user.diet}</strong> diet
+                  Type or tap the <Mic className="w-3.5 h-3.5 inline text-orange-600" /> mic in English or Hinglish.
+                  Every dish is checked against your <strong className="text-slate-700">{user.diet}</strong> diet
                   {user.allergens.length > 0 && (
                     <>
                       {' '}and blocked for <strong className="text-red-600">{user.allergens.join(', ')}</strong>
@@ -352,10 +552,10 @@ export default function App() {
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`max-w-2xl mx-auto flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                className={`max-w-3xl mx-auto flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[90%] sm:max-w-[82%] ${
+                  className={`max-w-[92%] sm:max-w-[82%] ${
                     m.role === 'user'
                       ? 'bg-orange-600 text-white rounded-2xl rounded-br-sm px-4 py-2.5 text-sm shadow-sm'
                       : 'w-full'
@@ -365,10 +565,20 @@ export default function App() {
                   {m.role === 'assistant' ? (
                     <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-slate-800 shadow-sm whitespace-pre-line leading-relaxed">
                       {m.content ? renderSimpleMarkdown(m.content) : m.streaming ? 'Thinking...' : ''}
+                      {!m.streaming && m.content && (
+                        <div className="mt-2 flex justify-end">
+                          <button
+                            onClick={() => speakText(m.content, language)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-orange-50 border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-orange-700 transition"
+                          >
+                            <Volume2 className="w-3 h-3" /> Listen
+                          </button>
+                        </div>
+                      )}
                       {m.preview && (
                         <OrderPreviewCard
                           preview={m.preview}
-                          onConfirm={handleConfirmPreview}
+                          onConfirm={(p) => handleConfirmPreview(p, m.groupCode)}
                           disabled={sending}
                         />
                       )}
@@ -380,7 +590,14 @@ export default function App() {
                       )}
                     </div>
                   ) : (
-                    <span>{m.content}</span>
+                    <div className="space-y-1">
+                      <div>{m.content}</div>
+                      {m.voiceSource && (
+                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold">
+                          <Mic className="w-2.5 h-2.5" /> {m.voiceSource}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -388,7 +605,7 @@ export default function App() {
             <div ref={bottomRef} />
           </div>
 
-          {/* Input Bar */}
+          {/* Input Bar with Voice Button (B1) */}
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -396,13 +613,19 @@ export default function App() {
             }}
             className="shrink-0 bg-white border-t border-slate-200 p-3 md:px-8"
           >
-            <div className="max-w-2xl mx-auto flex items-center gap-2">
+            <div className="max-w-3xl mx-auto flex items-center gap-2">
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={sending}
-                placeholder='Ask Genie: "spicy veg under ₹300", "make it two", or "thoda kam spicy"...'
+                placeholder="Ask Genie in English or Hinglish... or tap mic to speak"
                 className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <VoiceButton
+                disabled={sending}
+                language={language}
+                onTranscript={(text, source) => sendMessage(text, { voiceSource: source })}
+                onError={(msg) => showToast(msg)}
               />
               <button
                 type="submit"
@@ -421,6 +644,7 @@ export default function App() {
             user={user}
             cart={cart}
             orders={orders}
+            activeGroup={activeGroup}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             onCartChange={setCart}
@@ -436,6 +660,12 @@ export default function App() {
                 },
               ])
             }
+            onCheckoutGroup={handleCheckoutGroup}
+            onCloseGroup={() => {
+              groupStreamRef.current?.()
+              groupStreamRef.current = null
+              setActiveGroup(null)
+            }}
             onOrderCancelled={(o) =>
               setOrders((prev) => prev.map((x) => (x.order_id === o.order_id ? o : x)))
             }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,7 +12,10 @@ from backend.app.models import Restaurant
 from backend.app.routers.auth import auth_router, eval_router
 from backend.app.routers.chat import chat_router
 from backend.app.routers.commerce import commerce_router
+from backend.app.routers.groups import groups_router
+from backend.app.routers.voice import voice_router
 from backend.app.seed import seed_database
+from backend.app.services.commerce import bind_app_event_loop, resume_inflight_orders
 
 
 def create_app() -> FastAPI:
@@ -24,6 +28,10 @@ def create_app() -> FastAPI:
         with SessionLocal() as db:
             if db.query(Restaurant).count() == 0:
                 seed_database(db)
+        # Bind the serving loop so orders placed from worker threads (REST, chat) start their
+        # lifecycle simulator, then resume any orders interrupted by a restart.
+        bind_app_event_loop(asyncio.get_running_loop())
+        resume_inflight_orders()
         async with mcp_server.session_manager.run():
             yield
 
@@ -51,6 +59,8 @@ def create_app() -> FastAPI:
     app.include_router(eval_router)
     app.include_router(commerce_router)
     app.include_router(chat_router)
+    app.include_router(voice_router)
+    app.include_router(groups_router)
     return app
 
 

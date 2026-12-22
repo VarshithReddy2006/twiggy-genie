@@ -194,3 +194,10 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     history: list[dict] = Field(default_factory=list)
     confirm_high_value: bool = False
+    language: str = Field(default="auto")
+
+    @field_validator("language")
+    @classmethod
+    def _val_language(cls, v: str) -> str:
+        low = (v or "auto").strip().lower()
+        return low if low in ("auto", "en", "hinglish") else "auto"

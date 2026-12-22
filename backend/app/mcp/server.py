@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import contextvars
 import json
-from typing import Any
+from typing import Annotated, Any
 from fastapi import HTTPException
 from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult, TextContent
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
@@ -22,8 +23,10 @@ from backend.app.services.commerce import (
     search_restaurants_service,
     serialize_cart,
     track_order_service,
+    update_cart_item_service,
 )
 from backend.app.services.guardrails import GuardrailViolation
+from backend.app.mcp.schemas import CartOutput, MenuOutput, OrderOutput, PreviewOutput, SearchRestaurantsOutput
 
 # Per-request authenticated user id set by MCPBearerAuthMiddleware (or agent caller).
 _current_mcp_user_id: contextvars.ContextVar[int | None] = contextvars.ContextVar(
@@ -40,6 +43,18 @@ REQUIRED_MCP_TOOLS: tuple[str, ...] = (
     "track_order",
     "cancel_order",
 )
+# Additional tool (not part of the mandatory set): lets MCP clients and Genie lower quantities,
+# remove dishes and therefore replace one dish with another.
+EXTRA_MCP_TOOLS: tuple[str, ...] = ("update_cart_item",)
+
+
+def _tool_result(payload: dict[str, Any]) -> CallToolResult:
+    """Wrap a tool payload: structured content always present; guardrail blocks flagged as isError."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(payload, default=str))],
+        structuredContent=payload,
+        isError=bool(payload.get("blocked")),
+    )
 
 
 def _with_current_user(fn):
@@ -100,6 +115,14 @@ def execute_tool_for_user(db: Session, user: User, tool_name: str, args: dict[st
                 int(a.get("quantity", 1)),
             )
 
+        if tool_name == "update_cart_item":
+            return update_cart_item_service(
+                db,
+                user,
+                str(a.get("dish_id", "")),
+                int(a.get("quantity", 0)),
+            )
+
         if tool_name == "view_cart":
             return serialize_cart(db, user)
 
@@ -156,9 +179,9 @@ def create_mcp_server() -> FastMCP:
         max_eta_minutes: int | None = None,
         spice_level_min: int | None = None,
         spice_level_max: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> Annotated[CallToolResult, SearchRestaurantsOutput]:
         """Search restaurants in the user's city (or specified city) with safe dishes matching filters and ETA."""
-        return _with_current_user(
+        return _tool_result(_with_current_user(
             lambda db, user: execute_tool_for_user(
                 db,
                 user,
@@ -176,7 +199,7 @@ def create_mcp_server() -> FastMCP:
                     "spice_level_max": spice_level_max,
                 },
             )
-        )
+        ))
 
     @mcp.tool()
     def get_menu(
@@ -186,9 +209,9 @@ def create_mcp_server() -> FastMCP:
         spice_level_min: int | None = None,
         spice_level_max: int | None = None,
         include_unsafe: bool = False,
-    ) -> dict[str, Any]:
+    ) -> Annotated[CallToolResult, MenuOutput]:
         """Fetch a restaurant's menu (e.g. R001). Unsafe items for the user's diet/allergens are filtered out by default."""
-        return _with_current_user(
+        return _tool_result(_with_current_user(
             lambda db, user: execute_tool_for_user(
                 db,
                 user,
@@ -202,48 +225,57 @@ def create_mcp_server() -> FastMCP:
                     "include_unsafe": include_unsafe,
                 },
             )
-        )
+        ))
 
     @mcp.tool()
-    def add_to_cart(dish_id: str, quantity: int = 1) -> dict[str, Any]:
+    def add_to_cart(dish_id: str, quantity: int = 1) -> Annotated[CallToolResult, CartOutput]:
         """Add a dish (e.g. D0001) to the authenticated user's cart. Blocks closed restaurants, allergens, and diet violations in code."""
-        return _with_current_user(
+        return _tool_result(_with_current_user(
             lambda db, user: execute_tool_for_user(
                 db, user, "add_to_cart", {"dish_id": dish_id, "quantity": quantity}
             )
-        )
+        ))
 
     @mcp.tool()
-    def view_cart() -> dict[str, Any]:
+    def update_cart_item(dish_id: str, quantity: int) -> Annotated[CallToolResult, CartOutput]:
+        """Set the quantity of a dish already in the cart (0 removes it). Use to reduce quantities, remove or replace dishes."""
+        return _tool_result(_with_current_user(
+            lambda db, user: execute_tool_for_user(
+                db, user, "update_cart_item", {"dish_id": dish_id, "quantity": quantity}
+            )
+        ))
+
+    @mcp.tool()
+    def view_cart() -> Annotated[CallToolResult, CartOutput]:
         """View the authenticated user's current cart with itemized totals, ETA, and budget warnings."""
-        return _with_current_user(lambda db, user: execute_tool_for_user(db, user, "view_cart"))
+        return _tool_result(_with_current_user(lambda db, user: execute_tool_for_user(db, user, "view_cart")))
 
     @mcp.tool()
-    def preview_order() -> dict[str, Any]:
+    def preview_order() -> Annotated[CallToolResult, PreviewOutput]:
         """Re-validate the cart and generate a single-use, expiring confirmation_id required by place_order."""
-        return _with_current_user(lambda db, user: execute_tool_for_user(db, user, "preview_order"))
+        return _tool_result(_with_current_user(lambda db, user: execute_tool_for_user(db, user, "preview_order")))
 
     @mcp.tool()
-    def place_order(confirmation_id: str, confirm_high_value: bool = False) -> dict[str, Any]:
+    def place_order(confirmation_id: str, confirm_high_value: bool = False) -> Annotated[CallToolResult, OrderOutput]:
         """Place the order. Always fails without a valid unexpired confirmation_id from preview_order (and confirm_high_value=true if total > Rs.2000)."""
-        return _with_current_user(
+        return _tool_result(_with_current_user(
             lambda db, user: execute_tool_for_user(
                 db,
                 user,
                 "place_order",
                 {"confirmation_id": confirmation_id, "confirm_high_value": confirm_high_value},
             )
-        )
+        ))
 
     @mcp.tool()
-    def track_order(order_id: str) -> dict[str, Any]:
+    def track_order(order_id: str) -> Annotated[CallToolResult, OrderOutput]:
         """Track status, ETA, and event history for one of the authenticated user's orders."""
-        return _with_current_user(lambda db, user: execute_tool_for_user(db, user, "track_order", {"order_id": order_id}))
+        return _tool_result(_with_current_user(lambda db, user: execute_tool_for_user(db, user, "track_order", {"order_id": order_id})))
 
     @mcp.tool()
-    def cancel_order(order_id: str) -> dict[str, Any]:
+    def cancel_order(order_id: str) -> Annotated[CallToolResult, OrderOutput]:
         """Cancel an order belonging to the authenticated user if it has not yet reached OUT_FOR_DELIVERY."""
-        return _with_current_user(lambda db, user: execute_tool_for_user(db, user, "cancel_order", {"order_id": order_id}))
+        return _tool_result(_with_current_user(lambda db, user: execute_tool_for_user(db, user, "cancel_order", {"order_id": order_id})))
 
     return mcp
 

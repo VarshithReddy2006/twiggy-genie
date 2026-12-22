@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock, MapPin, ShieldCheck } from 'lucide-react'
 import type { OrderPreview } from '../types'
 
@@ -10,6 +10,15 @@ interface Props {
 
 export default function OrderPreviewCard({ preview, onConfirm, disabled }: Props) {
   const hv = preview.requires_second_confirmation
+  // High-value orders need an additional explicit confirmation: first click arms, second click places.
+  const [armed, setArmed] = useState(false)
+  const handleClick = () => {
+    if (hv && !armed) {
+      setArmed(true)
+      return
+    }
+    onConfirm(preview)
+  }
   return (
     <div
       className={`mt-3 rounded-2xl border p-4 text-xs shadow-sm ${
@@ -81,17 +90,23 @@ export default function OrderPreviewCard({ preview, onConfirm, disabled }: Props
         </div>
       )}
 
+      {hv && armed && (
+        <div className="mt-2 px-3 py-2 rounded-lg bg-amber-200/70 border border-amber-400 text-amber-950 text-[11px] font-semibold">
+          Please confirm again: place this ₹{preview.total} order?
+        </div>
+      )}
+
       <div className="mt-3 flex items-center justify-between gap-2">
         <code className="text-[10px] font-mono text-slate-400 truncate">{preview.confirmation_id}</code>
         <button
           disabled={disabled}
-          onClick={() => onConfirm(preview)}
+          onClick={handleClick}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white transition disabled:opacity-50 ${
             hv ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
           }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
-          {hv ? 'Confirm High-Value Order' : 'Yes, Place Order'}
+          {hv ? (armed ? `Yes, Place ₹${preview.total} Order` : 'Confirm High-Value Order') : 'Yes, Place Order'}
         </button>
       </div>
     </div>

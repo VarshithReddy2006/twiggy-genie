@@ -44,6 +44,8 @@ class Settings:
     OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "llama-3.3-70b-versatile")
 
     ORDER_SIM_INTERVAL_SECONDS: float = float(os.getenv("ORDER_SIM_INTERVAL_SECONDS", "12"))
+    # Wall-clock budget for one Genie turn across all LLM steps; the agent answers with what it has when it runs out.
+    AGENT_TURN_BUDGET_SECONDS: float = float(os.getenv("AGENT_TURN_BUDGET_SECONDS", "60"))
     CONFIRMATION_TTL_MINUTES: int = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
     HIGH_VALUE_THRESHOLD: int = 2000
     FREE_DELIVERY_THRESHOLD: int = 499

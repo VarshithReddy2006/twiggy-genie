@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import pytest
 
-from backend.app.mcp.server import REQUIRED_MCP_TOOLS
+from backend.app.mcp.server import EXTRA_MCP_TOOLS, REQUIRED_MCP_TOOLS
 from backend.app.models import Dish, Restaurant
 
 
@@ -76,7 +76,8 @@ def test_mcp_lists_exact_eight_tools_without_redirect(client):
         assert resp.status_code == 200, f"{path} returned {resp.status_code}: {resp.text}"
         tools = resp.json()["result"]["tools"]
         names = [t["name"] for t in tools]
-        assert set(names) == set(REQUIRED_MCP_TOOLS), f"Unexpected tools: {names}"
+        assert set(names) == set(REQUIRED_MCP_TOOLS) | set(EXTRA_MCP_TOOLS), f"Unexpected tools: {names}"
+        assert set(REQUIRED_MCP_TOOLS) <= set(names)
         for t in tools:
             assert "inputSchema" in t
 
