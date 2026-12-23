@@ -9,9 +9,11 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def _normalize_database_url(url: str) -> str:
-    # Neon/Render sometimes supply postgres:// which SQLAlchemy 2.0 expects as postgresql://
+    url = url.strip().strip("'\"")
+    # Neon/Render sometimes supply postgres:// which SQLAlchemy expects as postgresql://
     if url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
+        url = url.replace("postgres://", "postgresql://", 1)
+    # SQLAlchemy 2.1+ defaults postgresql:// to psycopg v3; keep psycopg2 URLs if explicitly set.
     return url
 
 
@@ -54,7 +56,7 @@ class Settings:
     DELIVERY_FEE: int = 35
 
     CORS_ORIGINS: list[str] = [
-        o.strip()
+        o.strip().rstrip("/")
         for o in os.getenv(
             "CORS_ORIGINS",
             "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
