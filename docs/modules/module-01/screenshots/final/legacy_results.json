@@ -1,0 +1,26 @@
+{
+  "checks": [
+    {
+      "check": "legacy_welcome_renders",
+      "pass": true,
+      "detail": "What are you craving today, Varshith?\n\nType or tap the  mic in English or Hingli"
+    },
+    {
+      "check": "legacy_no_discovery_strip",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "legacy_no_console_errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "legacy_no_failed_requests",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": []
+}

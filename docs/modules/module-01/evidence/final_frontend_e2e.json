@@ -1,0 +1,71 @@
+{
+  "url": "http://127.0.0.1:5183",
+  "checks": [
+    {
+      "check": "auth_screen_renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "signup_and_home",
+      "pass": true,
+      "detail": "fe_audit_1798038086158@example.com"
+    },
+    {
+      "check": "diet_badge_visible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "chat_preview_card",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "tool_trace_visible",
+      "pass": true,
+      "detail": "3 MCP tool calls"
+    },
+    {
+      "check": "tool_trace_expands_with_names",
+      "pass": true,
+      "detail": "search_restaurants,add_to_cart,preview_order"
+    },
+    {
+      "check": "order_placed_via_card",
+      "pass": true,
+      "detail": "ORD-700AF483"
+    },
+    {
+      "check": "live_tracking_reaches_delivered",
+      "pass": true,
+      "detail": "Status is now ACCEPTED  | Status is now PREPARING  | Status is now OUT FOR DELIVERY  | Status is now DELIVERED "
+    },
+    {
+      "check": "high_value_requires_second_click",
+      "pass": true,
+      "detail": "orders confirmed before=1 after=1"
+    },
+    {
+      "check": "high_value_second_click_places_order",
+      "pass": true,
+      "detail": "orders confirmed after second click=2"
+    },
+    {
+      "check": "profile_modal_has_address_diet_budget",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "mcp_modal_opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_console_errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "consoleErrors": []
+}

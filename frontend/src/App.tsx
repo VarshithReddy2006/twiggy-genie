@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  Compass,
   LogOut,
   Mic,
   Send,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Terminal,
   Trash2,
@@ -12,6 +14,7 @@ import {
   UtensilsCrossed,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react'
 import {
   api,
@@ -29,10 +32,14 @@ import ProfileModal from './components/ProfileModal'
 import SidePanel from './components/SidePanel'
 import ToolTraceCard from './components/ToolTraceCard'
 import VoiceButton from './components/VoiceButton'
+import DiscoveryWelcome from './components/discovery/DiscoveryWelcome'
+import ExploreOptionsCard from './components/discovery/ExploreOptionsCard'
 import type {
   CartState,
   ChatLanguage,
   ChatMsg,
+  DiscoverySuggestion,
+  ExploreOption,
   GroupOrderView,
   OrderPreview,
   OrderRecord,
@@ -71,11 +78,15 @@ function speakText(raw: string, lang: ChatLanguage) {
 
 export default function App() {
   // Public shareable group-order route (/group/GRP-XXXX) works with NO login!
+  // Kept in a thin wrapper so GenieWorkspace never violates React Rules of Hooks.
   const groupMatch = window.location.pathname.match(/^\/group\/([A-Za-z0-9-]+)\/?$/)
   if (groupMatch) {
     return <GroupOrderPage code={groupMatch[1].toUpperCase()} />
   }
+  return <GenieWorkspace />
+}
 
+function GenieWorkspace() {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [booting, setBooting] = useState(true)
   const [messages, setMessages] = useState<ChatMsg[]>([])
@@ -87,10 +98,15 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'cart' | 'orders' | 'browse'>('cart')
   const [showProfile, setShowProfile] = useState(false)
   const [showMcp, setShowMcp] = useState(false)
+  const [showMobilePanel, setShowMobilePanel] = useState(false)
   const [language, setLanguage] = useState<ChatLanguage>('auto')
   const [readAloud, setReadAloud] = useState(false)
   const [activeGroup, setActiveGroup] = useState<GroupOrderView | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  // Module 01: personalised discovery. 'off' when the backend flag is disabled or the screen can't load.
+  const [discoveryMode, setDiscoveryMode] = useState<'unknown' | 'on' | 'off'>('unknown')
+  const [showDiscovery, setShowDiscovery] = useState(false)
+  const [discoveryKey, setDiscoveryKey] = useState(0)
   const bottomRef = useRef<HTMLDivElement>(null)
   const orderStreamsRef = useRef<Record<string, () => void>>({})
   const groupStreamRef = useRef<(() => void) | null>(null)
@@ -255,6 +271,54 @@ export default function App() {
     }
   }
 
+  // A tapped food card: deterministic exploration via the backend's search_restaurants tool (no LLM, no cart change).
+  async function handleSelectSuggestion(item: DiscoverySuggestion) {
+    if (sending) return
+    setSending(true)
+    setShowDiscovery(false)
+    const userId = `u-${Date.now()}`
+    const asstId = `a-${Date.now() + 1}`
+    const label = language === 'hinglish' ? `${item.display_name} ke options dikhao` : `Show me ${item.display_name} options`
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: 'user', content: label, toolCalls: [] },
+      { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true },
+    ])
+    try {
+      const res = await api.discoveryExplore(item.category, item.dish_id, language)
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === userId
+            ? { ...m, content: res.user_message }
+            : m.id === asstId
+              ? { ...m, content: res.reply, toolCalls: res.tool_calls, exploreOptions: res.options, streaming: false, mode: 'discovery' }
+              : m,
+        ),
+      )
+    } catch (err: any) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === asstId
+            ? { ...m, streaming: false, content: `I couldn't load those options (${err.message}). You can still type what you'd like below.` }
+            : m,
+        ),
+      )
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function handleAddOption(opt: ExploreOption) {
+    try {
+      const updated = await api.addCartItem(opt.dish_id, 1) // existing guarded cart path
+      setCart(updated)
+      setActiveTab('cart')
+      showToast(`Added ${opt.dish_name} to your cart. Nothing is ordered until you confirm a preview.`)
+    } catch (err: any) {
+      showToast(err.message || 'Could not add to cart')
+    }
+  }
+
   async function handleStartGroupOrder() {
     try {
       const grp = await api.createGroup(cart?.restaurant?.id || null)
@@ -335,6 +399,8 @@ export default function App() {
   async function handleResetChat() {
     await api.clearHistory()
     setMessages([])
+    setShowDiscovery(false)
+    setDiscoveryKey((k) => k + 1) // a new conversation shows fresh discovery suggestions
   }
 
   function handleLogout() {
@@ -360,6 +426,42 @@ export default function App() {
   }
 
   const weather = suggestions?.weather
+
+  // Previous welcome screen, kept as-is: shown when ENABLE_PERSONALIZED_DISCOVERY=false or discovery can't load.
+  const legacyWelcome = (
+    <div className="max-w-xl mx-auto py-6 text-center" data-testid="genie-welcome" data-variant="legacy">
+      <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+        What are you craving today, {user.name.split(' ')[0]}?
+      </h2>
+      <p className="text-sm text-slate-500 mt-2">
+        Type or tap the <Mic className="w-3.5 h-3.5 inline text-orange-600" /> mic in English or Hinglish.
+        Every dish is checked against your <strong className="text-slate-700">{user.diet}</strong> diet
+        {user.allergens.length > 0 && (
+          <>
+            {' '}and blocked for <strong className="text-red-600">{user.allergens.join(', ')}</strong>
+          </>
+        )}{' '}
+        in code.
+      </p>
+
+      <div className="mt-6 grid sm:grid-cols-2 gap-2.5 text-left">
+        {(suggestions?.chips || [
+          'Order something spicy under ₹300 in 30 mins',
+          'Thoda kam spicy veg khana under ₹350',
+          'Something nice',
+          'Order 10 paneer biryanis for the office',
+        ]).map((chip) => (
+          <button
+            key={chip}
+            onClick={() => sendMessage(chip)}
+            className="p-3 rounded-2xl bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-300 text-xs font-semibold text-slate-700 transition shadow-sm"
+          >
+            “{chip}”
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
     <div className="h-screen flex flex-col bg-[#FFFBF7] overflow-hidden">
@@ -450,6 +552,16 @@ export default function App() {
             <span className="hidden xl:inline">MCP Connect</span>
           </button>
 
+          {/* Mobile/Tablet Cart & Orders Drawer Toggle */}
+          <button
+            onClick={() => setShowMobilePanel(true)}
+            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-orange-600 text-white text-xs font-bold"
+            title="Open Cart, Orders & Browse"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>{cart?.item_count || 0}</span>
+          </button>
+
           <button
             onClick={handleResetChat}
             className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
@@ -475,11 +587,11 @@ export default function App() {
       )}
 
       {/* Main Split Workspace */}
-      <div className="flex-1 grid lg:grid-cols-[1fr_390px] min-h-0">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] min-h-0 min-w-0">
         {/* Chat Column */}
-        <main className="flex flex-col min-h-0">
-          {/* B4: Weather + Time-of-Day strip always visible at top */}
-          {suggestions && (
+        <main className="flex flex-col min-h-0 min-w-0 overflow-hidden">
+          {/* B4: Weather + Time-of-Day strip (hidden while the discovery welcome already shows the same context) */}
+          {suggestions && !(messages.length === 0 && discoveryMode !== 'off') && (
             <div className="shrink-0 px-4 md:px-8 pt-3">
               <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl px-3.5 py-2 flex items-center gap-2.5 overflow-x-auto shadow-sm">
                 <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 pr-2.5 border-r border-slate-200">
@@ -513,39 +625,17 @@ export default function App() {
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-4 md:px-8 py-5 space-y-5">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-8 py-5 space-y-5 min-w-0">
             {messages.length === 0 && (
-              <div className="max-w-xl mx-auto py-6 text-center">
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                  What are you craving today, {user.name.split(' ')[0]}?
-                </h2>
-                <p className="text-sm text-slate-500 mt-2">
-                  Type or tap the <Mic className="w-3.5 h-3.5 inline text-orange-600" /> mic in English or Hinglish.
-                  Every dish is checked against your <strong className="text-slate-700">{user.diet}</strong> diet
-                  {user.allergens.length > 0 && (
-                    <>
-                      {' '}and blocked for <strong className="text-red-600">{user.allergens.join(', ')}</strong>
-                    </>
-                  )}{' '}
-                  in code.
-                </p>
-
-                <div className="mt-6 grid sm:grid-cols-2 gap-2.5 text-left">
-                  {(suggestions?.chips || [
-                    'Order something spicy under ₹300 in 30 mins',
-                    'Thoda kam spicy veg khana under ₹350',
-                    'Something nice',
-                    'Order 10 paneer biryanis for the office',
-                  ]).map((chip) => (
-                    <button
-                      key={chip}
-                      onClick={() => sendMessage(chip)}
-                      className="p-3 rounded-2xl bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-300 text-xs font-semibold text-slate-700 transition shadow-sm"
-                    >
-                      “{chip}”
-                    </button>
-                  ))}
-                </div>
+              <div className="max-w-5xl mx-auto">
+                <DiscoveryWelcome
+                  language={language}
+                  onSelect={handleSelectSuggestion}
+                  busy={sending}
+                  refreshKey={`${discoveryKey}-${user.name}-${user.diet}-${user.city}-${user.allergens.join(',')}-${user.budget}`}
+                  onModeChange={setDiscoveryMode}
+                  fallback={legacyWelcome}
+                />
               </div>
             )}
 
@@ -575,6 +665,9 @@ export default function App() {
                           </button>
                         </div>
                       )}
+                      {m.exploreOptions && m.exploreOptions.length > 0 && (
+                        <ExploreOptionsCard options={m.exploreOptions} onAdd={handleAddOption} disabled={sending} />
+                      )}
                       {m.preview && (
                         <OrderPreviewCard
                           preview={m.preview}
@@ -602,6 +695,20 @@ export default function App() {
                 </div>
               </div>
             ))}
+            {messages.length > 0 && showDiscovery && discoveryMode !== 'off' && (
+              <div className="max-w-5xl mx-auto">
+                <DiscoveryWelcome
+                  compact
+                  language={language}
+                  onSelect={handleSelectSuggestion}
+                  busy={sending}
+                  refreshKey={`${discoveryKey}-${user.name}-${user.diet}-${user.city}-${user.allergens.join(',')}-${user.budget}`}
+                  onClose={() => setShowDiscovery(false)}
+                  onModeChange={setDiscoveryMode}
+                  fallback={null}
+                />
+              </div>
+            )}
             <div ref={bottomRef} />
           </div>
 
@@ -614,6 +721,23 @@ export default function App() {
             className="shrink-0 bg-white border-t border-slate-200 p-3 md:px-8"
           >
             <div className="max-w-3xl mx-auto flex items-center gap-2">
+              {messages.length > 0 && discoveryMode !== 'off' && (
+                <button
+                  type="button"
+                  onClick={() => setShowDiscovery((v) => !v)}
+                  aria-pressed={showDiscovery}
+                  className={`p-3 rounded-2xl border transition ${
+                    showDiscovery
+                      ? 'bg-orange-50 border-orange-300 text-orange-700'
+                      : 'bg-white border-slate-200 text-slate-500 hover:text-orange-700 hover:border-orange-300'
+                  }`}
+                  title="Discover food"
+                  aria-label="Show food suggestions"
+                  data-testid="discover-toggle"
+                >
+                  <Compass className="w-4 h-4" />
+                </button>
+              )}
               <input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -679,12 +803,66 @@ export default function App() {
           onClose={() => setShowProfile(false)}
           onUpdated={async (u) => {
             setUser(u)
+            setDiscoveryKey((k) => k + 1)
             setCart(await api.cart())
             setSuggestions(await api.suggestions())
           }}
         />
       )}
       {showMcp && <McpModal onClose={() => setShowMcp(false)} />}
+
+      {/* Mobile/Tablet Slide-Over Drawer for Cart, Orders, Group Order & Browse */}
+      {showMobilePanel && (
+        <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-slate-900/40 backdrop-blur-sm">
+          <div className="w-full max-w-sm h-full bg-white flex flex-col shadow-2xl">
+            <div className="h-12 px-4 border-b border-slate-200 flex items-center justify-between">
+              <span className="font-bold text-sm text-slate-900">Cart · Orders · Browse</span>
+              <button
+                onClick={() => setShowMobilePanel(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-4 h-4 text-slate-600" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">
+              <SidePanel
+                user={user}
+                cart={cart}
+                orders={orders}
+                activeGroup={activeGroup}
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                onCartChange={setCart}
+                onPreviewFromCart={(p) => {
+                  setShowMobilePanel(false)
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: `pv-${Date.now()}`,
+                      role: 'assistant',
+                      content: 'Here is your order preview—please confirm before I place it:',
+                      toolCalls: [{ name: 'preview_order', ok: true, summary: `Preview ${p.confirmation_id} (₹${p.total})` }],
+                      preview: p,
+                    },
+                  ])
+                }}
+                onCheckoutGroup={(c) => {
+                  setShowMobilePanel(false)
+                  handleCheckoutGroup(c)
+                }}
+                onCloseGroup={() => {
+                  groupStreamRef.current?.()
+                  groupStreamRef.current = null
+                  setActiveGroup(null)
+                }}
+                onOrderCancelled={(o) =>
+                  setOrders((prev) => prev.map((x) => (x.order_id === o.order_id ? o : x)))
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

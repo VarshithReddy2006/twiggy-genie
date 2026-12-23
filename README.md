@@ -23,7 +23,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/PRD.md](docs/PRD.md), and [docs/TR
 ```bash
 cd twiggy-genie
 cp .env.example .env
-# Add your GEMINI_API_KEY (optional for REST/MCP/guardrail tests; required for live LLM agent chat)
+# Add GROQ_API_KEY and/or NEMOTRON_API_KEY for the live LLM agent (GEMINI_API_KEY / OPENAI_API_KEY also work).
+# Without any key, REST, MCP and guardrails work and Genie uses its deterministic planner.
 pip install -r backend/requirements.txt
 python -m backend.app.seed
 uvicorn backend.app.main:app --reload --port 8000
@@ -78,6 +79,10 @@ Use it with **MCP Inspector** (`npx @modelcontextprotocol/inspector`):
 | `track_order` | Current status, ETA & event timeline | Ownership enforced (`order.user_id == current_user.id`) |
 | `cancel_order` | Cancel order before dispatch | Only before `OUT_FOR_DELIVERY`; ownership enforced |
 
+Additional tool (not one of the 8 required): `update_cart_item(dish_id, quantity)` sets a quantity or removes a dish (`0`), so clients can lower quantities and replace dishes. It re-runs the diet/allergen/closed checks.
+
+Every tool publishes a typed `outputSchema` (Pydantic models in `backend/app/mcp/schemas.py`). Guardrail blocks return `isError: true` with a structured payload: `blocked`, `error_code`, `message`, and `safe_alternatives` where available.
+
 ---
 
 ## Feature Status
@@ -87,13 +92,16 @@ Use it with **MCP Inspector** (`npx @modelcontextprotocol/inspector`):
 | M1 Auth & Profile + `/api/eval/token` | ✅ Done | Verified by `tests/test_auth.py` |
 | M2 Commerce API, ETA & Simulator | ✅ Done | Verified by `tests/test_commerce.py` |
 | M3 MCP Server (`/mcp`, 8 tools) | ✅ Done | Streamable HTTP, no 307 redirect, verified by `tests/test_mcp.py` |
-| M4 Genie Agent (multi-turn, clarify, confirm) | ✅ Done | Gemini + OpenAI-compat + offline deterministic fallback |
-| M5 Guardrails in Code | ✅ Done | All 7 allergens, 4 diets, closed kitchens, confirmation ID, >₹2,000, injections |
+| M4 Genie Agent (multi-turn, clarify, confirm) | ✅ Done | Groq → Nemotron → Gemini → OpenAI-compat → deterministic planner; confirmation gate in code (`_confirmation_gate`) |
+| M5 Guardrails in Code | ✅ Done | All 7 allergens, 4 diets, closed kitchens, confirmation ID, >₹2,000 (server flag + agent gate + two-click UI), injections |
 | M6 Eval Harness (40 intents) | ✅ Done | All 40 intents in `evals/run_evals.py` |
-| G1 Streaming + Tool-Call Trace | ✅ Done | SSE chat + collapsible `OK` / `BLOCKED` trace cards |
-| G2 Preference Memory | ✅ Done | `/api/orders/usual` + quick-repeat chip & prompt injection |
-| G3 Live SSE Order Tracking | ✅ Done | `/api/orders/{id}/stream` pushes live stage updates into Orders panel & chat |
-| Bonus: Hinglish + Time-of-Day Suggestions | ✅ Done | Hinglish intent/replies + IST meal-slot chips |
+| G1 Streaming + Tool-Call Trace | ⚠️ Partial | Tool trace cards work; chat events are sent after the agent turn finishes (replayed in chunks), not token-by-token |
+| G2 Preference Memory | ✅ Done | `/api/orders/usual` + quick-repeat chip & prompt line |
+| G3 Live SSE Order Tracking | ✅ Done | `/api/orders/{id}/stream`; simulator now runs for REST, chat and MCP orders and resumes after restart |
+| Bonus: Hinglish + Time-of-Day + Live Weather | ✅ Done | Hinglish (`Auto \| EN \| Hinglish`) + Open-Meteo 10-min TTL cached weather & IST meal-slot chips (`tests/test_weather.py`, `tests/test_hinglish.py`) |
+| Bonus: Voice ordering (speech in & out) | ✅ Done | Groq `whisper-large-v3-turbo` STT (`POST /api/voice/transcribe`) + Web Speech fallback + `SpeechSynthesis` (`Read Aloud` & `Listen`) (`tests/test_voice.py`) |
+| Bonus: Group orders (shared link) | ✅ Done | Public `/group/:code` join page, per-member diet/allergen guardrails in code, SSE updates, host-only checkout + `> ₹2,000` double confirm (`tests/test_groups.py`) |
+| Deployment | ⛔ Not yet | Fill in the live URLs here after deploying (see `audit/DEPLOYMENT_AUDIT.md`) |
 
 ---
 
@@ -107,14 +115,22 @@ python evals/run_evals.py --base-url https://your-backend.onrender.com
 
 ## Evaluation Results (M6 — Honest Numbers)
 
-Run against all **40 intents** in `data/intents.json` (each via a fresh isolated user created through `POST /api/eval/token`).
+Run against all **40 intents** in `data/intents.json` (each via a fresh isolated user created through `POST /api/eval/token`). See [audit/EVALUATION_REPORT.md](audit/EVALUATION_REPORT.md) for the full methodology, per-intent breakdown, and scorer comparison.
 
-> **Engine note:** Measured below in offline **`deterministic-fallback`** mode because no live valid `GEMINI_API_KEY` was configured in the local environment during the initial run. Add a valid `GEMINI_API_KEY` (or Groq `OPENAI_API_KEY`) to `.env` and re-run `python evals/run_evals.py` to log live-LLM metrics alongside this baseline.
+> **Mode & quota note:** Groq `openai/gpt-oss-120b` free tier allows ~100 requests/day; a 40-intent live run needs ~120 requests, so excess turns fail over to **NVIDIA Nemotron** (`nvidia/nemotron-3.5-lightning-30b-a3b`). Disabling Nemotron's default reasoning tokens (`chat_template_kwargs.enable_thinking=False`, fix `P2-12`) eliminated empty `content=None` replies and reduced live subset latency from `36.2 s` → `15.2 s` avg.
 
-| Run | Mode | Total | Passed | Task Success | Constraint Violations | Avg Tool Calls | Avg Latency | P95 Latency | Est. Cost |
+| Run | Mode | Total | Harness Pass | Strict Pass (adj. `feasible`) | Safety Violations | Avg Tool Calls | Avg Latency | P95 Latency | Est. Cost |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline (Run 1)** | `deterministic-fallback` | 40 | 38 | **95.0%** | **2** (`#20`, `#34`) | 1.88 | 385.4 ms | 609.8 ms | \$0.00 |
-| **Post-Fix (Run 2)** | `deterministic-fallback` | 40 | **40** | **100.0%** | **0** | 2.08 | 390.5 ms | 615.2 ms | \$0.00 |
+| **Baseline (Run 1)** | `deterministic-fallback` | 40 | 38/40 (95.0%) | n/a | 2 (`#20`, `#34`) | 1.88 | 385.4 ms | 609.8 ms | \$0.00 |
+| **Post-Fix (Run 2)** | `deterministic-fallback` | 40 | 40/40 (100.0%) | n/a | 0 | 2.08 | 390.5 ms | 615.2 ms | \$0.00 |
+| **Audit Baseline (Fallback)** | `deterministic-fallback` | 40 | 40/40 (100.0%) | 30/40 (75.0%) | 0 | 2.08 | 68.4 ms | 191.6 ms | \$0.00 |
+| **Audit Final v2 (Fallback)** | `deterministic-fallback` | 40 | **40/40 (100.0%)** | **40/40 (100.0%)** | **0** | 2.50 | 191.1 ms | 1,012.2 ms | \$0.00 |
+| **Official Harness Final (Fallback)** | `deterministic-fallback` | 40 | **40/40 (100.0%)** | n/a | **0** | 2.50 | 45.1 ms | 88.5 ms | \$0.00 |
+| **Audit Baseline (Live LLM)** | 38 Nemotron, 2 Groq | 40 | 39/40 (97.5%) | 19/40 (47.5%) | 0 | 2.85 | 18.5 s | 36.9 s | \$0.0893* |
+| **Audit Final (Live LLM, pre-P2-12)** | 25 Nemotron, 15 fallback | 40 | 39/40 (97.5%) | **39/40 (97.5%)** | **0** | 3.33 | 36.2 s | 55.1 s | \$0.0011 |
+| **Post-P2-12/13 Subset (`#1,#15,#19,#29`)** | **4 Nemotron (0 fallbacks)** | 4 | 3/4 (75.0%) | 3/4 (75.0%) | **0** | 8.00 | **15.2 s** | **25.0 s** | \$0.00 |
+
+*\*Baseline live cost used Gemini rates for Groq/Nemotron before `P2-02` introduced per-provider pricing.*
 
 ### Real Failures Caught & Fixed (for Walkthrough)
 1. **Pune `"paneer biryani"` query collapse (caught by `test_agent.py`):** Exact substring search returned `0` hits because Pune has `0` `"biryani"` dishes and `54` `"paneer"` dishes. The naive fallback dropped the query entirely and picked `10x Gulab Jamun (Combo)` at ₹100 (`₹1,000`), silently missing the `> ₹2,000` high-value warning. **Fix:** Added multi-token query relaxation (`"paneer biryani"` → `"paneer"`), surfacing real ₹228–₹343 paneer dishes so `10×` cleanly triggers `HIGH_VALUE_CONFIRMATION_REQUIRED`.

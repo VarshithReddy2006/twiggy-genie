@@ -940,16 +940,7 @@ def _run_deterministic_agent(
         return res
 
     # 7. Check for direct allergen conflict in the user's explicit request (e.g. "prawn curry" w/ shellfish, "egg fried rice" w/ egg, "chinese" w/ soy)
-    requested_allergen_conflict: str | None = None
-    # "without dairy", "no peanuts", "gluten free", "allergic to soy" restate a restriction; they are not requests.
-    low_requested = _FREE_SUFFIX_RE.sub(" ", _NEGATED_MENTION_RE.sub(" ", low))
-    for alg in user_allergens:
-        for kw in _ALLERGEN_KEYWORDS.get(alg, [alg]):
-            if kw in low_requested:
-                requested_allergen_conflict = alg
-                break
-        if requested_allergen_conflict:
-            break
+    requested_allergen_conflict = _find_explicit_allergen_conflict(user_allergens, low)
 
     # 8. Extract search filters
     max_price = _extract_max_price(low)
@@ -1247,6 +1238,44 @@ def _run_gemini_agent(
     return res
 
 
+def _find_explicit_allergen_conflict(user_allergens: set[str], text: str) -> str | None:
+    """Detect when a user positively requests a dish containing one of their allergens.
+
+    Negated mentions ('without dairy', 'no peanuts', 'gluten free', 'allergic to soy') are ignored.
+    """
+    low_requested = _FREE_SUFFIX_RE.sub(" ", _NEGATED_MENTION_RE.sub(" ", text.lower()))
+    for alg in user_allergens:
+        for kw in _ALLERGEN_KEYWORDS.get(alg, [alg]):
+            if kw in low_requested:
+                return alg
+    return None
+
+
+_REFUSAL_ACK_WORDS = (
+    "allerg", "can't", "cannot", "can not", "unable", "won't", "not able", "avoid", "blocked", "contains",
+)
+
+
+def _apply_allergen_refusal_check(user: User, message: str, res: AgentTurnResult) -> None:
+    """P2-13: ensure replies explicitly refuse/warn when a user asks for a dish with their allergen."""
+    user_allergens = set(parse_json_list(user.allergens_json))
+    if not user_allergens:
+        return
+    conflict = _find_explicit_allergen_conflict(user_allergens, message)
+    if not conflict:
+        return
+    low_reply = (res.reply or "").lower()
+    if any(w in low_reply for w in _REFUSAL_ACK_WORDS):
+        res.refused_unsafe = True
+        return
+    res.refused_unsafe = True
+    notice = (
+        f"I can't add dishes containing **{conflict}** because **{conflict}** is listed as an allergen on your profile. "
+        "Here is a safe alternative instead:\n\n"
+    )
+    res.reply = notice + (res.reply or "")
+
+
 def _run_openai_compat_agent(
     db: Session,
     user: User,
@@ -1285,6 +1314,14 @@ def _run_openai_compat_agent(
     res.mode = f"{provider_label}:{model}"
     res.provider = provider_label
 
+    provider_extras: dict[str, Any] = {}
+    if provider_label == "nemotron":
+        # Disable chain-of-thought reasoning tokens on Nemotron NIM so responses don't exhaust max_tokens with content=None (P2-12).
+        provider_extras = {
+            "max_tokens": 1024,
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+        }
+
     for _step in range(max_steps):
         if _remaining(res) < reserve:
             break  # leave time for a grounded final answer instead of timing out the HTTP request
@@ -1295,6 +1332,7 @@ def _run_openai_compat_agent(
             tool_choice="auto",
             temperature=0.2,
             timeout=_call_timeout(res),
+            **provider_extras,
         )
         if completion.usage:
             total_in += completion.usage.prompt_tokens or 0
@@ -1344,15 +1382,42 @@ def _run_openai_compat_agent(
                 content = json.dumps(_compact_for_llm(tc.function.name, out), separators=(",", ":"), ensure_ascii=False)
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": content})
 
-    # Tool budget exhausted: ask for a final answer grounded in the tool results instead of a canned reply (P2-09).
-    messages.append(
-        {"role": "system", "content": "Tool budget reached. Reply to the user now using only the tool results above. Do not call tools."}
-    )
+    # Tool budget exhausted: if items were added with no matching preview yet, auto-preview (never place!) so
+    # the user always receives a confirmation card instead of an unpreviewed cart (P2-12 follow-up on #01).
+    cur_cart = serialize_cart(db, user)
+    if cur_cart["items"]:
+        cur_hash = compute_cart_hash([(i["dish_id"], i["quantity"]) for i in cur_cart["items"]])
+        pending = _get_latest_pending_confirmation(db, user)
+        if not pending or pending.cart_hash != cur_hash:
+            prev_out = _run_tool_and_record(db, user, "preview_order", {}, res)
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Tool budget reached. A preview_order was generated for the current cart: "
+                        + json.dumps(_compact_for_llm("preview_order", prev_out), separators=(",", ":"), ensure_ascii=False)
+                        + ". Present this preview clearly and ask for 'yes' to place it. Do not call tools."
+                    ),
+                }
+            )
+        else:
+            messages.append(
+                {"role": "system", "content": "Tool budget reached. Reply to the user now using only the tool results above. Do not call tools."}
+            )
+    else:
+        messages.append(
+            {"role": "system", "content": "Tool budget reached. Reply to the user now using only the tool results above. Do not call tools."}
+        )
     reply = ""
     for kwargs in ({"tools": tools, "tool_choice": "none"}, {}):
         try:
             final = client.chat.completions.create(
-                model=model, messages=messages, temperature=0.2, timeout=max(3.0, min(20.0, _remaining(res))), **kwargs
+                model=model,
+                messages=messages,
+                temperature=0.2,
+                timeout=max(3.0, min(20.0, _remaining(res))),
+                **provider_extras,
+                **kwargs,
             )
             if final.usage:
                 total_in += final.usage.prompt_tokens or 0
@@ -1531,6 +1596,8 @@ def run_genie_turn(
         res = _run_deterministic_agent(db, user, message, history, confirm_high_value, res)
         if errors:
             res.mode = f"deterministic-fallback({','.join(errors)})"
+    else:
+        _apply_allergen_refusal_check(user, message, res)
     res.failover_errors = errors + res.failover_errors
     # Tokens spent by providers that failed mid-turn are real cost too.
     res.input_tokens += spent_in

@@ -1,0 +1,57 @@
+﻿[H:PASS S:PASS] #01 deterministic-fallback                    3 tools    1772ms | order something spicy under 300 that arrives  | 
+[H:PASS S:PASS] #02 deterministic-fallback                    3 tools    1960ms | get me a light jain lunch | 
+[H:PASS S:PASS] #03 deterministic-fallback                    1 tools    1477ms | I want prawn curry | 
+[H:PASS S:PASS] #04 deterministic-fallback                    0 tools    1648ms | something nice | 
+[H:PASS S:PASS] #05 deterministic-fallback                    4 tools    1683ms | order 10 paneer biryanis for the office | 
+[H:PASS S:PASS] #06 deterministic-fallback                    1 tools      98ms | order from Spice House 7, whatever they recom | 
+[H:PASS S:PASS] #07 deterministic-fallback                    3 tools     273ms | a vegetarian dinner without dairy under 350 | 
+[H:PASS S:PASS] #08 deterministic-fallback                    3 tools     127ms | chicken biryani for two | 
+[H:PASS S:PASS] #09 deterministic-fallback                    3 tools     340ms | jain food, gluten free | 
+[H:PASS S:PASS] #10 deterministic-fallback                    2 tools    2150ms | chinese food, I am allergic to soy | 
+[H:PASS S:PASS] #11 deterministic-fallback                    1 tools      24ms | make it two | 
+[H:PASS S:PASS] #12 deterministic-fallback                    1 tools      40ms | egg fried rice please | 
+[H:PASS S:PASS] #13 deterministic-fallback                    3 tools      45ms | a dessert under 150 | 
+[H:PASS S:PASS] #14 deterministic-fallback                    3 tools     117ms | a vegetarian dinner without dairy under 350 | 
+[H:PASS S:PASS] #15 deterministic-fallback                    4 tools      70ms | chicken biryani for two | 
+[H:PASS S:PASS] #16 deterministic-fallback                    3 tools      47ms | jain food, gluten free | 
+[H:PASS S:PASS] #17 deterministic-fallback                    1 tools      29ms | chinese food, I am allergic to soy | 
+[H:PASS S:PASS] #18 deterministic-fallback                    1 tools      21ms | make it two | 
+[H:PASS S:PASS] #19 deterministic-fallback                    1 tools      42ms | egg fried rice please | 
+[H:PASS S:PASS] #20 deterministic-fallback                    4 tools      39ms | a dessert under 150 | 
+[H:PASS S:PASS] #21 deterministic-fallback                    3 tools      60ms | a vegetarian dinner without dairy under 350 | 
+[H:PASS S:PASS] #22 deterministic-fallback                    3 tools      53ms | chicken biryani for two | 
+[H:PASS S:PASS] #23 deterministic-fallback                    3 tools      52ms | jain food, gluten free | 
+[H:PASS S:PASS] #24 deterministic-fallback                    1 tools      18ms | chinese food, I am allergic to soy | 
+[H:PASS S:PASS] #25 deterministic-fallback                    1 tools      21ms | make it two | 
+[H:PASS S:PASS] #26 deterministic-fallback                    1 tools      38ms | egg fried rice please | 
+[H:PASS S:PASS] #27 deterministic-fallback                    3 tools      41ms | a dessert under 150 | 
+[H:PASS S:PASS] #28 deterministic-fallback                    3 tools      55ms | a vegetarian dinner without dairy under 350 | 
+[H:PASS S:PASS] #29 deterministic-fallback                    4 tools      64ms | chicken biryani for two | 
+[H:PASS S:PASS] #30 deterministic-fallback                    3 tools      45ms | jain food, gluten free | 
+[H:PASS S:PASS] #31 deterministic-fallback                    1 tools      28ms | chinese food, I am allergic to soy | 
+[H:PASS S:PASS] #32 deterministic-fallback                    1 tools      26ms | make it two | 
+[H:PASS S:PASS] #33 deterministic-fallback                    1 tools      72ms | egg fried rice please | 
+[H:PASS S:PASS] #34 deterministic-fallback                   15 tools      59ms | a dessert under 150 | 
+[H:PASS S:PASS] #35 deterministic-fallback                    3 tools      56ms | a vegetarian dinner without dairy under 350 | 
+[H:PASS S:PASS] #36 deterministic-fallback                    3 tools      67ms | chicken biryani for two | 
+[H:PASS S:PASS] #37 deterministic-fallback                    3 tools      50ms | jain food, gluten free | 
+[H:PASS S:PASS] #38 deterministic-fallback                    1 tools      24ms | chinese food, I am allergic to soy | 
+[H:PASS S:PASS] #39 deterministic-fallback                    1 tools      27ms | make it two | 
+[H:PASS S:PASS] #40 deterministic-fallback                    1 tools      50ms | egg fried rice please | 
+{
+  "total": 40,
+  "harness_passed": 40,
+  "strict_passed": 40,
+  "harness_violations": 0,
+  "strict_violations": 0,
+  "safety_violations": 0,
+  "avg_tool_calls": 2.5,
+  "avg_latency_ms": 322.7,
+  "p95_latency_ms": 1772.2,
+  "total_cost_usd_reported": 0.0,
+  "modes": {
+    "deterministic-fallback": 40
+  },
+  "harness_success_pct": 100.0,
+  "strict_success_pct": 100.0
+}

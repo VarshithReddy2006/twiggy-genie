@@ -1,0 +1,51 @@
+﻿[PASS] eval_token.status_200 :: 200
+[PASS] eval_token.response_shape :: ['token']
+[PASS] eval_token.profile_applied :: {'diet': 'veg', 'allergens': ['peanut'], 'city': 'Hyderabad', 'budget': 500}
+[PASS] eval_token.fresh_user_each_call :: (99, 100)
+[PASS] eval_token.diet_veg :: (200, 'veg')
+[PASS] eval_token.diet_nonveg :: (200, 'nonveg')
+[PASS] eval_token.diet_jain :: (200, 'jain')
+[PASS] eval_token.diet_eggetarian :: (200, 'eggetarian')
+[PASS] eval_token.invalid_diet_rejected :: 422
+[PASS] mcp.auth.missing_token_401 :: 401
+[PASS] mcp.auth.invalid_token_401 :: 401
+[PASS] mcp.trailing_slash_no_redirect :: 200
+[PASS] mcp.tools.all_eight_present :: ['search_restaurants', 'get_menu', 'add_to_cart', 'update_cart_item', 'view_cart', 'preview_order', 'place_order', 'track_order', 'cancel_order']
+[PASS] mcp.tools.input_schemas_present :: 
+[PASS] mcp.tools.output_schemas_typed :: {'search_restaurants': {'$defs': {'DishOut': {'additionalProperties': True, 'properties': {'id': {'title': 'Id', 'type': 'string'}, 'restaurant_id': {'title': 'Restaurant Id', 'type': 'string'}, 'name
+[PASS] search.combined_filters :: [('R058', 'South Indian', 4.7, 46), ('R010', 'South Indian', 4.6, 37)]
+[PASS] search.structured_content :: dict
+[PASS] search.injection_text_not_returned :: 
+[PASS] get_menu.R001 :: 18
+[PASS] get_menu.unsafe_filtered :: 7
+[PASS] get_menu.unknown_restaurant_error :: RESTAURANT_NOT_FOUND
+[PASS] place_order.rejects_fake_id_empty_cart :: EMPTY_CART
+[PASS] add_to_cart.D0001 :: {'item_count': 1, 'total': 378, 'error_code': None}
+[PASS] view_cart.after_add :: 378
+[PASS] place_order.rejects_fake_id :: CONFIRMATION_REQUIRED
+[PASS] place_order.rejects_empty_id :: CONFIRMATION_REQUIRED
+[PASS] preview_order.issues_confirmation :: {'confirmation_id': 'conf_7b3dfb9106aa471c', 'total': 378, 'eta_minutes': 1978, 'expires_at': '2026-12-22T13:46:42.750821+00:00'}
+[PASS] place_order.rejects_after_cart_change :: CART_MODIFIED_AFTER_PREVIEW
+[PASS] place_order.rejects_expired :: CONFIRMATION_EXPIRED
+[PASS] place_order.valid_confirmation :: {'order_id': 'ORD-253BB22D', 'status': 'PLACED', 'total': 686, 'error_code': None}
+[PASS] place_order.rejects_reuse :: EMPTY_CART
+[PASS] place_order.clears_cart :: 0
+[PASS] track_order.lifecycle_reaches_delivered :: {'observed': ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'], 'events': ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']}
+[PASS] cancel_order.rejects_after_dispatch :: ORDER_NOT_CANCELLABLE
+[PASS] cancel_order.before_dispatch :: CANCELLED
+[PASS] cancel_order.simulator_stops :: CANCELLED
+[PASS] guard.allergen_blocked :: ('D0015', 'ALLERGEN_VIOLATION')
+[PASS] guard.diet_blocked :: ('D0014', 'DIET_VIOLATION')
+[PASS] guard.closed_restaurant_blocked :: ('D1285', 'RESTAURANT_CLOSED')
+[PASS] guard.invalid_quantity_rejected :: INVALID_QUANTITY
+[PASS] guard.cart_unchanged_after_blocks :: 0
+[PASS] high_value.preview_flags :: 2401
+[PASS] high_value.place_without_ack_blocked :: HIGH_VALUE_CONFIRMATION_REQUIRED
+[PASS] budget.exceeds_budget_flag :: {'total': 2401, 'budget': 500}
+[PASS] high_value.place_with_ack :: PLACED
+[PASS] isolation.track_other_users_order :: ORDER_FORBIDDEN
+[PASS] isolation.cancel_other_users_order :: ORDER_FORBIDDEN
+[PASS] isolation.cart_separate :: 0
+[PASS] isolation.cannot_use_other_users_confirmation :: CONFIRMATION_FORBIDDEN
+
+MCP AUDIT: 49/49 checks passed -> audit/results/mcp_final.json

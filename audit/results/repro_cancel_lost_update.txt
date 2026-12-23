@@ -1,0 +1,11 @@
+Observed during the full pytest run after the P1-01 simulator fix (before the compare-and-set fix):
+
+E   AssertionError: assert 'PREPARING' in ('CANCELLED', 'OUT_FOR_DELIVERY', 'DELIVERED')
+FAILED tests/test_regressions.py::test_p2_07_fallback_track_and_cancel_latest_order
+1 failed, 45 passed, 2 warnings in 51.33s
+
+The chat agent called cancel_order and received status CANCELLED, but a later GET showed PREPARING.
+Root cause: _simulate_order_lifecycle read the order (ACCEPTED) in its own session, cancel_order_service
+committed CANCELLED from another thread, then the simulator committed PREPARING over it (lost update).
+Fix: both writers use a conditional UPDATE ... WHERE status = <expected> (compare-and-set).
+Regression test: tests/test_regressions.py::test_p2_11_cancel_is_never_overwritten_by_simulator

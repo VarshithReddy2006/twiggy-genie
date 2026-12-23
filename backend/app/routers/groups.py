@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
 from backend.app.models import Dish, Restaurant, User
+from backend.app.schemas import normalize_allergens, normalize_diet
 from backend.app.security import bearer_scheme, get_current_user, get_user_from_token
 from backend.app.services.guardrails import GuardrailViolation, check_dish_safety, parse_json_list
 from backend.app.services.groups import (
@@ -114,11 +115,15 @@ def group_menu(
     if not r:
         raise HTTPException(status_code=404, detail={"error_code": "RESTAURANT_NOT_FOUND", "message": "Restaurant not found."})
 
-    alg_list = [x.strip().lower() for x in allergens.split(",") if x.strip()]
+    try:
+        norm_diet = normalize_diet(diet)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error_code": "INVALID_DIET", "message": str(exc)}) from exc
+    alg_list = normalize_allergens([x.strip() for x in allergens.split(",") if x.strip()])
     pseudo = User(
         id=-1, email="f@g.local", password_hash="", name="Friend",
         city=g.city, address=g.city, lat=0.0, lng=0.0,
-        diet=diet.lower(), allergens_json=json.dumps(alg_list), budget=10000,
+        diet=norm_diet, allergens_json=json.dumps(alg_list), budget=10000,
     )
     dishes = db.query(Dish).filter(Dish.restaurant_id == r.id).order_by(Dish.rating.desc(), Dish.price.asc()).all()
     out = []
@@ -165,7 +170,7 @@ def add_item(code: str, req: AddGroupItemRequest, db: Session = Depends(get_db))
 def delete_item(
     code: str,
     item_id: int,
-    participant_name: str | None = Query(default=None),
+    edit_token: str | None = Query(default=None),
     credentials=Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ):
@@ -176,7 +181,7 @@ def delete_item(
         except HTTPException:
             actor = None
     try:
-        return remove_group_item(db, code, item_id, actor_user=actor, participant_name=participant_name)
+        return remove_group_item(db, code, item_id, actor_user=actor, edit_token=edit_token)
     except GuardrailViolation as exc:
         _raise(exc)
 

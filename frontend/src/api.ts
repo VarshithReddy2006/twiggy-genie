@@ -1,8 +1,12 @@
 import type {
   CartState,
   ChatLanguage,
+  DiscoveryAction,
+  DiscoveryHome,
   Dish,
+  ExploreResult,
   GroupOrderView,
+  ImageCreditsResponse,
   OrderPreview,
   OrderRecord,
   Restaurant,
@@ -68,6 +72,24 @@ export const api = {
     apiFetch<UserProfile>('/api/auth/me', { method: 'PUT', body: JSON.stringify(payload) }),
 
   suggestions: () => apiFetch<SuggestionsPayload>('/api/suggestions'),
+
+  discoveryHome: (opts: { action?: DiscoveryAction | null; exclude?: string[]; seed?: number; lang?: ChatLanguage } = {}) => {
+    const qs = new URLSearchParams()
+    if (opts.action) qs.set('action', opts.action)
+    if (opts.exclude?.length) qs.set('exclude', opts.exclude.join(','))
+    if (opts.seed) qs.set('seed', String(opts.seed))
+    if (opts.lang) qs.set('lang', opts.lang)
+    const q = qs.toString()
+    return apiFetch<DiscoveryHome>(`/api/discovery/home${q ? `?${q}` : ''}`)
+  },
+
+  discoveryExplore: (category: string, dish_id: string | null, language: ChatLanguage) =>
+    apiFetch<ExploreResult>('/api/discovery/explore', {
+      method: 'POST',
+      body: JSON.stringify({ category, dish_id, language }),
+    }),
+
+  discoveryCredits: () => apiFetch<ImageCreditsResponse>('/api/discovery/credits'),
 
   history: () =>
     apiFetch<{ messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; tool_calls: any[] }> }>(
@@ -156,14 +178,14 @@ export const api = {
       quantity?: number
     },
   ) =>
-    apiFetch<GroupOrderView>(`/api/groups/${code}/items`, {
+    apiFetch<GroupOrderView & { added_item_id?: number; edit_token?: string }>(`/api/groups/${code}/items`, {
       method: 'POST',
       body: JSON.stringify({ ...payload, quantity: payload.quantity ?? 1 }),
     }),
 
-  removeGroupItem: (code: string, itemId: number, participantName?: string) =>
+  removeGroupItem: (code: string, itemId: number, editToken?: string) =>
     apiFetch<GroupOrderView>(
-      `/api/groups/${code}/items/${itemId}${participantName ? `?participant_name=${encodeURIComponent(participantName)}` : ''}`,
+      `/api/groups/${code}/items/${itemId}${editToken ? `?edit_token=${encodeURIComponent(editToken)}` : ''}`,
       { method: 'DELETE' },
     ),
 

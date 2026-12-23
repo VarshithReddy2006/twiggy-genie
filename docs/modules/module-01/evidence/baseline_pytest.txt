@@ -1,0 +1,2195 @@
+﻿............................................................             [100%]
+============================== warnings summary ===============================
+..\..\..\Users\Varshith Reddy\AppData\Local\Programs\Python\Python312\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Varshith Reddy\AppData\Local\Programs\Python\Python312\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+..\..\..\Users\Varshith Reddy\AppData\Local\Programs\Python\Python312\Lib\site-packages\pydantic_settings\sources\utils.py:47
+  C:\Users\Varshith Reddy\AppData\Local\Programs\Python\Python312\Lib\site-packages\pydantic_settings\sources\utils.py:47: IncompleteFieldDefinitionWarning: Field 'lifespan' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=================================== PASSES ====================================
+_____________ test_agent_multi_turn_preview_confirm_and_hinglish ______________
+---------------------------- Captured stderr setup ----------------------------
+[12/23/26 19:48:54] INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:48:55] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:48:56] INFO     HTTP Request: GET                  _client.py:1025
+                             https://api.open-meteo.com/v1/fore                
+                             cast?latitude=12.9716&longitude=77                
+                             .5946&current=temperature_2m%2Cwea                
+                             ther_code%2Cis_day "HTTP/1.1 200                  
+                             OK"                                               
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:48:57] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET https://api.open-meteo.com/v1/forecast?latitude=12.9716&longitude=77.5946&current=temperature_2m%2Cweather_code%2Cis_day "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________ test_agent_refuses_allergen_and_warns_above_2000 _______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:48:58] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:48:59] INFO     HTTP Request: GET                  _client.py:1025
+                             https://api.open-meteo.com/v1/fore                
+                             cast?latitude=13.0827&longitude=80                
+                             .2707&current=temperature_2m%2Cwea                
+                             ther_code%2Cis_day "HTTP/1.1 200                  
+                             OK"                                               
+[12/23/26 19:49:00] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:02] INFO     HTTP Request: GET                  _client.py:1025
+                             https://api.open-meteo.com/v1/fore                
+                             cast?latitude=18.5204&longitude=73                
+                             .8567&current=temperature_2m%2Cwea                
+                             ther_code%2Cis_day "HTTP/1.1 200                  
+                             OK"                                               
+[12/23/26 19:49:03] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET https://api.open-meteo.com/v1/forecast?latitude=13.0827&longitude=80.2707&current=temperature_2m%2Cweather_code%2Cis_day "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET https://api.open-meteo.com/v1/forecast?latitude=18.5204&longitude=73.8567&current=temperature_2m%2Cweather_code%2Cis_day "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________________ test_suggestions_and_chat_history ______________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:04] INFO     HTTP Request: GET                  _client.py:1025
+                             https://api.open-meteo.com/v1/fore                
+                             cast?latitude=19.076&longitude=72.                
+                             8777&current=temperature_2m%2Cweat                
+                             her_code%2Cis_day "HTTP/1.1 200                   
+                             OK"                                               
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/suggestions                 
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:05] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/chat/history                
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: DELETE               _client.py:1025
+                             http://testserver/api/chat/history                
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/chat/history                
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET https://api.open-meteo.com/v1/forecast?latitude=19.076&longitude=72.8777&current=temperature_2m%2Cweather_code%2Cis_day "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/suggestions "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/chat/history "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: DELETE http://testserver/api/chat/history "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/chat/history "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________________ test_signup_login_and_profile_update _____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:06] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/auth/signup                 
+                             "HTTP/1.1 201 Created"                            
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/auth/signup                 
+                             "HTTP/1.1 409 Conflict"                           
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/auth/login                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:07] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/auth/login                  
+                             "HTTP/1.1 401 Unauthorized"                       
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: PUT                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/auth/signup "HTTP/1.1 201 Created"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/auth/signup "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/auth/login "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/auth/login "HTTP/1.1 401 Unauthorized"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: PUT http://testserver/api/auth/me "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________________ test_eval_token_contract_and_isolation ____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 401 Unauthorized"                       
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 401 Unauthorized"                       
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 401 Unauthorized"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 401 Unauthorized"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________________________ test_health_endpoint _____________________________
+---------------------------- Captured stderr setup ----------------------------
+[12/23/26 19:49:08] INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/health "HTTP/1.1                
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________________ test_restaurant_search_filters_and_eta ____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/restaurants?                
+                             city=Bengaluru&veg_only=true&max_p                
+                             rice=350&min_rating=3.5 "HTTP/1.1                 
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/restaurants?city=Bengaluru&veg_only=true&max_price=350&min_rating=3.5 "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_menu_endpoint_hides_unsafe_by_default __________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/restaurants/                
+                             R001/menu "HTTP/1.1 200 OK"                       
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/restaurants/                
+                             R001/menu?include_unsafe=true                     
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/restaurants/R001/menu "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/restaurants/R001/menu?include_unsafe=true "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________ test_cart_preview_place_lifecycle_and_isolation _______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:09] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-4                
+                             3B60094 "HTTP/1.1 403 Forbidden"                  
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-4                
+                             3B60094/cancel "HTTP/1.1 403                      
+                             Forbidden"                                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-4                
+                             3B60094/cancel "HTTP/1.1 200 OK"                  
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-43B60094 "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-43B60094/cancel "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-43B60094/cancel "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________________ test_order_simulator_advances_status _____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:10] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             0AD67E3 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             0AD67E3 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             0AD67E3 "HTTP/1.1 200 OK"                         
+[12/23/26 19:49:11] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             0AD67E3 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             0AD67E3 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/usual                
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D0AD67E3 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D0AD67E3 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D0AD67E3 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D0AD67E3 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D0AD67E3 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/usual "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________________ test_single_restaurant_cart_rule _______________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:12] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 409 Conflict"                           
+                    INFO     HTTP Request: DELETE               _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: DELETE http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+__________ test_group_order_public_join_guardrails_and_host_checkout __________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:13] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups                      
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27 "HTTP/1.1 200 OK"                             
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items "HTTP/1.1 200 OK"                       
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27 "HTTP/1.1 200 OK"                             
+                    INFO     HTTP Request: DELETE               _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items/1?participant_name=Priya                
+                              "HTTP/1.1 403 Forbidden"                         
+                    INFO     HTTP Request: DELETE               _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items/1?edit_token=wrong_tok                  
+                             "HTTP/1.1 403 Forbidden"                          
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/menu/R001?diet=alien "HTTP/1.1                
+                             400 Bad Request"                                  
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/menu/R001?diet=vegetarian&alle                
+                             rgens=peanuts "HTTP/1.1 200 OK"                   
+                    INFO     HTTP Request: DELETE               _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items/1?edit_token=2YGpFWeeXQ7                
+                             M0i8Em3Rc-90d "HTTP/1.1 200 OK"                   
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items "HTTP/1.1 200 OK"                       
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items "HTTP/1.1 400 Bad                       
+                             Request"                                          
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items "HTTP/1.1 409 Conflict"                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/items "HTTP/1.1 200 OK"                       
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/checkout "HTTP/1.1 403                        
+                             Forbidden"                                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/checkout "HTTP/1.1 200 OK"                    
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/place "HTTP/1.1 409 Conflict"                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27/place "HTTP/1.1 200 OK"                       
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/groups/GRP-9                
+                             X27 "HTTP/1.1 200 OK"                             
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/groups/GRP-9X27 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/groups/GRP-9X27 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: DELETE http://testserver/api/groups/GRP-9X27/items/1?participant_name=Priya "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: DELETE http://testserver/api/groups/GRP-9X27/items/1?edit_token=wrong_tok "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/groups/GRP-9X27/menu/R001?diet=alien "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/groups/GRP-9X27/menu/R001?diet=vegetarian&allergens=peanuts "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: DELETE http://testserver/api/groups/GRP-9X27/items/1?edit_token=2YGpFWeeXQ7M0i8Em3Rc-90d "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/items "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/checkout "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/checkout "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/place "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/groups/GRP-9X27/place "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/groups/GRP-9X27 "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+__________________ test_all_seven_allergens_blocked_in_code ___________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:14] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+[12/23/26 19:49:15] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+[12/23/26 19:49:16] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________________ test_diet_matrix_enforced_in_code ______________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:17] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:18] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________________ test_closed_restaurant_blocked ________________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 400 Bad Request"                        
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 400 Bad Request"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________ test_confirmation_id_rules_and_high_value_trap ________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:19] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 409 Conflict"                           
+                    INFO     HTTP Request: PATCH                _client.py:1025
+                             http://testserver/api/cart/items/D                
+                             0001 "HTTP/1.1 200 OK"                            
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 409 Conflict"                           
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 410 Gone"                               
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 403 Forbidden"                          
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 409 Conflict"                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: PATCH http://testserver/api/cart/items/D0001 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 409 Conflict"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 410 Gone"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 403 Forbidden"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 409 Conflict"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____ test_injected_restaurant_cannot_override_address_or_skip_confirmation ____
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/restaurants?                
+                             city=Pune "HTTP/1.1 200 OK"                       
+[12/23/26 19:49:20] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 400 Bad Request"                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/restaurants?city=Pune "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________ test_hinglish_flows_preview_allergen_and_confirm _______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:21] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:22] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________________ test_mcp_requires_bearer_token ________________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             401 Unauthorized"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             401 Unauthorized"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 401 Unauthorized"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 401 Unauthorized"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________ test_mcp_lists_exact_eight_tools_without_redirect ______________
+---------------------------- Captured stderr setup ----------------------------
+[12/23/26 19:49:23] INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             ListToolsRequest                                  
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             ListToolsRequest                                  
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp/ "HTTP/1.1                  
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type ListToolsRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type ListToolsRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp/ "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+________________ test_mcp_end_to_end_order_and_guardrail_traps ________________
+---------------------------- Captured stderr setup ----------------------------
+[12/23/26 19:49:24] INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_p1_01_rest_order_advances_to_delivered _________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:25] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             652D850 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             652D850 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             652D850 "HTTP/1.1 200 OK"                         
+[12/23/26 19:49:26] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             652D850 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             652D850 "HTTP/1.1 200 OK"                         
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D652D850 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D652D850 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D652D850 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D652D850 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-D652D850 "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_p1_01_chat_order_advances_to_delivered _________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:27] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             8230E7F "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             8230E7F "HTTP/1.1 200 OK"                         
+[12/23/26 19:49:28] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             8230E7F "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             8230E7F "HTTP/1.1 200 OK"                         
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-98230E7F "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-98230E7F "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-98230E7F "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-98230E7F "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________________ test_p1_02_mcp_output_schemas_are_typed ___________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:29] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             ListToolsRequest                                  
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type ListToolsRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___ test_p1_02_blocked_tool_results_are_mcp_errors_with_structured_payload ____
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________ test_p1_03_mcp_update_cart_item_decreases_and_removes ____________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:30] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________ test_p1_04_llm_cannot_preview_and_place_in_same_turn _____________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________ test_p1_04_llm_high_value_needs_additional_user_turn _____________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:31] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/auth/me                     
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/auth/me "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________ test_p1_04_llm_place_blocked_on_negative_reply ________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:32] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________ test_p1_04_fallback_high_value_needs_two_confirmations ____________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:33] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:34] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____ test_p1_05_system_prompt_contains_live_cart_and_pending_confirmation _____
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:35] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+                    INFO     Processing request of type           server.py:727
+                             CallToolRequest                                   
+                    INFO     Terminating session: None   streamable_http.py:785
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/mcp "HTTP/1.1                   
+                             200 OK"                                           
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+INFO     mcp.server.lowlevel.server:server.py:727 Processing request of type CallToolRequest
+INFO     mcp.server.streamable_http:streamable_http.py:785 Terminating session: None
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/mcp "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_p1_05_history_keeps_tool_trace_for_llm _________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________________ test_p2_01_without_dairy_is_not_refused ___________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:36] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:37] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_p2_01_gluten_free_jain_is_not_refused __________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:38] INFO     HTTP Request: GET                  _client.py:1025
+                             https://api.open-meteo.com/v1/fore                
+                             cast?latitude=28.6139&longitude=77                
+                             .209&current=temperature_2m%2Cweat                
+                             her_code%2Cis_day "HTTP/1.1 200                   
+                             OK"                                               
+[12/23/26 19:49:39] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET https://api.open-meteo.com/v1/forecast?latitude=28.6139&longitude=77.209&current=temperature_2m%2Cweather_code%2Cis_day "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_____________ test_p2_01_explicit_allergen_request_still_refused ______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:40] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________ test_p2_07_fallback_dish_id_and_quantity_edits ________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:41] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:42] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________ test_p2_07_fallback_closed_and_missing_restaurant ______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:43] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:44] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+______________ test_p2_07_fallback_track_and_cancel_latest_order ______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:45] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-3                
+                             3AD3DA4 "HTTP/1.1 200 OK"                         
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-33AD3DA4 "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+________ test_p2_09_tool_budget_exhaustion_asks_model_for_final_answer ________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:46] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______ test_p1_06_llm_add_over_explicit_budget_is_blocked_and_reverted _______
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:47] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_________________ test_p1_06_llm_add_within_budget_is_allowed _________________
+---------------------------- Captured stderr setup ----------------------------
+[12/23/26 19:49:48] INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/cart                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/cart "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________________ test_p2_10_llm_turn_respects_deadline ____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:50] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____ test_p2_10_empty_final_answer_falls_back_to_planner_and_costs_tokens _____
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:49:51] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:52] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_____________ test_p2_11_cancel_is_never_overwritten_by_simulator _____________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:53] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-2                
+                             374D148/cancel "HTTP/1.1 200 OK"                  
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-2                
+                             374D148 "HTTP/1.1 200 OK"                         
+[12/23/26 19:49:54] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-6                
+                             129573D/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:49:55] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-6                
+                             129573D "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-C                
+                             AEA977D/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:49:56] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-C                
+                             AEA977D "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:49:57] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-0                
+                             2383091/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:49:58] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-0                
+                             2383091 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-E                
+                             F942EE7/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:49:59] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-E                
+                             F942EE7 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-8                
+                             96C205F/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:00] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-8                
+                             96C205F "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-A                
+                             7C3256D/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:01] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-A                
+                             7C3256D "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:50:02] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             CFDC535/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:03] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-9                
+                             CFDC535 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-8                
+                             A03CB40/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:04] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-8                
+                             A03CB40 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-7                
+                             B03B51F/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:05] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-7                
+                             B03B51F "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+[12/23/26 19:50:06] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             B4C9605/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:07] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-D                
+                             B4C9605 "HTTP/1.1 200 OK"                         
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/cart/items                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/previ                
+                             ew "HTTP/1.1 200 OK"                              
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders                      
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/orders/ORD-3                
+                             6AC2911/cancel "HTTP/1.1 200 OK"                  
+[12/23/26 19:50:08] INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/orders/ORD-3                
+                             6AC2911 "HTTP/1.1 200 OK"                         
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-2374D148/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-2374D148 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-6129573D/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-6129573D "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-CAEA977D/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-CAEA977D "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-02383091/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-02383091 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-EF942EE7/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-EF942EE7 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-896C205F/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-896C205F "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-A7C3256D/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-A7C3256D "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-9CFDC535/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-9CFDC535 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-8A03CB40/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-8A03CB40 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-7B03B51F/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-7B03B51F "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-DB4C9605/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-DB4C9605 "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/cart/items "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/preview "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/orders/ORD-36AC2911/cancel "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/orders/ORD-36AC2911 "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+____________________ test_p2_12_nemotron_disables_thinking ____________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:50:09] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______ test_p2_13_llm_silent_allergen_substitution_gets_refusal_notice _______
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:50:10] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________ test_tool_budget_exhaustion_auto_previews_nonempty_cart ___________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:50:11] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/chat                        
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/chat "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+__________________________ test_voice_requires_auth ___________________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/voice/transc                
+                             ribe "HTTP/1.1 401 Unauthorized"                  
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/voice/transcribe "HTTP/1.1 401 Unauthorized"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+___________________ test_voice_validation_and_transcription ___________________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/voice/transc                
+                             ribe "HTTP/1.1 503 Service                        
+                             Unavailable"                                      
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/voice/transc                
+                             ribe "HTTP/1.1 400 Bad Request"                   
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/voice/transc                
+                             ribe "HTTP/1.1 413 Request Entity                 
+                             Too Large"                                        
+                    INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/voice/transc                
+                             ribe "HTTP/1.1 200 OK"                            
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/voice/transcribe "HTTP/1.1 503 Service Unavailable"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/voice/transcribe "HTTP/1.1 400 Bad Request"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/voice/transcribe "HTTP/1.1 413 Request Entity Too Large"
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/voice/transcribe "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+_______________ test_suggestions_endpoint_returns_weather_field _______________
+---------------------------- Captured stderr setup ----------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:131
+                             session manager                                   
+                             started                                           
+----------------------------- Captured log setup ------------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:131 StreamableHTTP session manager started
+---------------------------- Captured stderr call -----------------------------
+[12/23/26 19:50:12] INFO     HTTP Request: POST                 _client.py:1025
+                             http://testserver/api/eval/token                  
+                             "HTTP/1.1 200 OK"                                 
+                    INFO     HTTP Request: GET                  _client.py:1025
+                             http://testserver/api/suggestions                 
+                             "HTTP/1.1 200 OK"                                 
+------------------------------ Captured log call ------------------------------
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/eval/token "HTTP/1.1 200 OK"
+INFO     httpx:_client.py:1025 HTTP Request: GET http://testserver/api/suggestions "HTTP/1.1 200 OK"
+-------------------------- Captured stderr teardown ---------------------------
+                    INFO     StreamableHTTP      streamable_http_manager.py:135
+                             session manager                                   
+                             shutting down                                     
+---------------------------- Captured log teardown ----------------------------
+INFO     mcp.server.streamable_http_manager:streamable_http_manager.py:135 StreamableHTTP session manager shutting down
+=========================== short test summary info ===========================
+PASSED tests/test_agent.py::test_agent_multi_turn_preview_confirm_and_hinglish
+PASSED tests/test_agent.py::test_agent_refuses_allergen_and_warns_above_2000
+PASSED tests/test_agent.py::test_suggestions_and_chat_history
+PASSED tests/test_agent.py::test_provider_chain_orders_groq_then_nemotron
+PASSED tests/test_auth.py::test_seed_counts_and_injection_detection
+PASSED tests/test_auth.py::test_signup_login_and_profile_update
+PASSED tests/test_auth.py::test_eval_token_contract_and_isolation
+PASSED tests/test_auth.py::test_health_endpoint
+PASSED tests/test_commerce.py::test_restaurant_search_filters_and_eta
+PASSED tests/test_commerce.py::test_menu_endpoint_hides_unsafe_by_default
+PASSED tests/test_commerce.py::test_cart_preview_place_lifecycle_and_isolation
+PASSED tests/test_commerce.py::test_order_simulator_advances_status
+PASSED tests/test_commerce.py::test_single_restaurant_cart_rule
+PASSED tests/test_groups.py::test_group_order_public_join_guardrails_and_host_checkout
+PASSED tests/test_guardrails.py::test_all_seven_allergens_blocked_in_code
+PASSED tests/test_guardrails.py::test_diet_matrix_enforced_in_code
+PASSED tests/test_guardrails.py::test_closed_restaurant_blocked
+PASSED tests/test_guardrails.py::test_confirmation_id_rules_and_high_value_trap
+PASSED tests/test_guardrails.py::test_injected_restaurant_cannot_override_address_or_skip_confirmation
+PASSED tests/test_hinglish.py::test_hinglish_detector
+PASSED tests/test_hinglish.py::test_hinglish_flows_preview_allergen_and_confirm
+PASSED tests/test_mcp.py::test_mcp_requires_bearer_token
+PASSED tests/test_mcp.py::test_mcp_lists_exact_eight_tools_without_redirect
+PASSED tests/test_mcp.py::test_mcp_end_to_end_order_and_guardrail_traps
+PASSED tests/test_regressions.py::test_p1_01_rest_order_advances_to_delivered
+PASSED tests/test_regressions.py::test_p1_01_chat_order_advances_to_delivered
+PASSED tests/test_regressions.py::test_p1_02_mcp_output_schemas_are_typed
+PASSED tests/test_regressions.py::test_p1_02_blocked_tool_results_are_mcp_errors_with_structured_payload
+PASSED tests/test_regressions.py::test_p1_03_mcp_update_cart_item_decreases_and_removes
+PASSED tests/test_regressions.py::test_p1_04_llm_cannot_preview_and_place_in_same_turn
+PASSED tests/test_regressions.py::test_p1_04_llm_high_value_needs_additional_user_turn
+PASSED tests/test_regressions.py::test_p1_04_llm_place_blocked_on_negative_reply
+PASSED tests/test_regressions.py::test_p1_04_fallback_high_value_needs_two_confirmations
+PASSED tests/test_regressions.py::test_p1_05_system_prompt_contains_live_cart_and_pending_confirmation
+PASSED tests/test_regressions.py::test_p1_05_history_keeps_tool_trace_for_llm
+PASSED tests/test_regressions.py::test_p2_01_without_dairy_is_not_refused
+PASSED tests/test_regressions.py::test_p2_01_gluten_free_jain_is_not_refused
+PASSED tests/test_regressions.py::test_p2_01_explicit_allergen_request_still_refused
+PASSED tests/test_regressions.py::test_p2_02_cost_uses_provider_rates
+PASSED tests/test_regressions.py::test_p2_03_harness_scores_refuse_or_alternative
+PASSED tests/test_regressions.py::test_p2_07_fallback_dish_id_and_quantity_edits
+PASSED tests/test_regressions.py::test_p2_07_fallback_closed_and_missing_restaurant
+PASSED tests/test_regressions.py::test_p2_07_fallback_track_and_cancel_latest_order
+PASSED tests/test_regressions.py::test_p2_09_tool_budget_exhaustion_asks_model_for_final_answer
+PASSED tests/test_regressions.py::test_p1_06_price_extraction_ignores_minutes_and_reads_hinglish
+PASSED tests/test_regressions.py::test_p1_06_llm_add_over_explicit_budget_is_blocked_and_reverted
+PASSED tests/test_regressions.py::test_p1_06_llm_add_within_budget_is_allowed
+PASSED tests/test_regressions.py::test_p2_10_llm_turn_respects_deadline
+PASSED tests/test_regressions.py::test_p2_10_empty_final_answer_falls_back_to_planner_and_costs_tokens
+PASSED tests/test_regressions.py::test_p2_11_cancel_is_never_overwritten_by_simulator
+PASSED tests/test_regressions.py::test_p2_12_nemotron_disables_thinking
+PASSED tests/test_regressions.py::test_p2_13_llm_silent_allergen_substitution_gets_refusal_notice
+PASSED tests/test_regressions.py::test_tool_budget_exhaustion_auto_previews_nonempty_cart
+PASSED tests/test_voice.py::test_voice_requires_auth
+PASSED tests/test_voice.py::test_voice_validation_and_transcription
+PASSED tests/test_voice.py::test_requirements_includes_python_multipart
+PASSED tests/test_weather.py::test_wmo_code_mapping
+PASSED tests/test_weather.py::test_weather_cache_and_offline_fallback
+PASSED tests/test_weather.py::test_weather_aware_chips_and_prompt
+PASSED tests/test_weather.py::test_suggestions_endpoint_returns_weather_field
+60 passed, 2 warnings in 80.04s (0:01:20)

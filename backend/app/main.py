@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +14,7 @@ from backend.app.models import Restaurant
 from backend.app.routers.auth import auth_router, eval_router
 from backend.app.routers.chat import chat_router
 from backend.app.routers.commerce import commerce_router
+from backend.app.routers.discovery import discovery_router
 from backend.app.routers.groups import groups_router
 from backend.app.routers.voice import voice_router
 from backend.app.seed import seed_database
@@ -24,6 +27,10 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if os.getenv("RENDER") and settings.DATABASE_URL.startswith("sqlite"):
+            logging.getLogger("twiggy").warning(
+                "Running with ephemeral SQLite on Render! Set DATABASE_URL to a PostgreSQL URL (e.g. Neon) for persistence."
+            )
         init_db()
         with SessionLocal() as db:
             if db.query(Restaurant).count() == 0:
@@ -61,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router)
     app.include_router(voice_router)
     app.include_router(groups_router)
+    app.include_router(discovery_router)
     return app
 
 

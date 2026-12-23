@@ -29,6 +29,14 @@ export default function GroupOrderPage({ code }: Props) {
   const [msg, setMsg] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null)
   const [copied, setCopied] = useState(false)
   const [err, setErr] = useState('')
+  const tokenStoreKey = `twiggy_grp_tokens_${code}`
+  const [editTokens, setEditTokens] = useState<Record<number, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`twiggy_grp_tokens_${code}`) || '{}')
+    } catch {
+      return {}
+    }
+  })
 
   useEffect(() => {
     api
@@ -77,6 +85,11 @@ export default function GroupOrderPage({ code }: Props) {
         dish_id: dishId,
         quantity: 1,
       })
+      if (updated.added_item_id && updated.edit_token) {
+        const nextTokens = { ...editTokens, [updated.added_item_id]: updated.edit_token }
+        setEditTokens(nextTokens)
+        localStorage.setItem(tokenStoreKey, JSON.stringify(nextTokens))
+      }
       setGroup(updated)
       flash('Added to group order!')
     } catch (e: any) {
@@ -84,9 +97,18 @@ export default function GroupOrderPage({ code }: Props) {
     }
   }
 
-  async function removeItem(itemId: number, owner: string) {
+  async function removeItem(itemId: number) {
+    const tok = editTokens[itemId]
+    if (!tok) {
+      flash('You can only remove items added from this browser.', 'err')
+      return
+    }
     try {
-      const updated = await api.removeGroupItem(code, itemId, owner)
+      const updated = await api.removeGroupItem(code, itemId, tok)
+      const nextTokens = { ...editTokens }
+      delete nextTokens[itemId]
+      setEditTokens(nextTokens)
+      localStorage.setItem(tokenStoreKey, JSON.stringify(nextTokens))
       setGroup(updated)
     } catch (e: any) {
       flash(e.message, 'err')
@@ -334,9 +356,9 @@ export default function GroupOrderPage({ code }: Props) {
                       <span>
                         {it.quantity}× {it.name}
                       </span>
-                      {group.status === 'OPEN' && (
+                      {group.status === 'OPEN' && editTokens[it.id] && (
                         <button
-                          onClick={() => removeItem(it.id, p.name)}
+                          onClick={() => removeItem(it.id)}
                           className="text-slate-400 hover:text-red-600"
                           title="Remove item"
                         >

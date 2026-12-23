@@ -83,8 +83,9 @@ export default function VoiceButton({ disabled, language, onTranscript, onError 
             onError('Heard silence—please try speaking a little closer to the mic.')
           }
         } catch (err: any) {
-          if (err.status === 503) {
-            onError('Server Whisper key missing—try Chrome browser speech fallback.')
+          if (err.status === 503 || err.status === 502) {
+            onError('Switching to browser speech fallback...')
+            startBrowserFallback()
           } else {
             onError(err.message || 'Voice transcription failed.')
           }

@@ -196,6 +196,7 @@ class GroupOrderItem(Base):
     participant_allergens_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     dish_id: Mapped[str] = mapped_column(String(16), ForeignKey("dishes.id"), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    edit_token: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     group: Mapped["GroupOrder"] = relationship(back_populates="items")

@@ -44,3 +44,9 @@ def test_voice_validation_and_transcription(client, monkeypatch):
         assert r_ok.status_code == 200
         assert r_ok.json()["provider"] == "groq:whisper-large-v3-turbo"
         assert "spicy veg snack" in r_ok.json()["text"]
+
+
+def test_requirements_includes_python_multipart():
+    from pathlib import Path
+    req_text = (Path(__file__).resolve().parents[1] / "backend" / "requirements.txt").read_text(encoding="utf-8")
+    assert "python-multipart" in req_text

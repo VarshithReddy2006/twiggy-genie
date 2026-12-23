@@ -5,9 +5,9 @@
   "task_success_rate_pct": 100.0,
   "constraint_violations": 0,
   "constraint_violation_rate_pct": 0.0,
-  "avg_tool_calls": 2.08,
-  "avg_latency_ms": 390.5,
-  "p95_latency_ms": 615.2,
+  "avg_tool_calls": 2.5,
+  "avg_latency_ms": 45.1,
+  "p95_latency_ms": 88.5,
   "total_estimated_cost_usd": 0.0,
   "modes_used": {
     "deterministic-fallback": 40
@@ -29,13 +29,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 145,
+      "latency_ms": 24,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **peanut** because it's listed as an allergen on your profile. Here are safe alternatives in **Bengaluru** ins",
-      "wall_ms": 545.2
+      "reply_excerpt": "I couldn't find a safe match in **Bengaluru** within **\u20b9300** total (including \u20b935 delivery fee). The closest safe option is **Masala Dosa (",
+      "wall_ms": 32.1
     },
     {
       "id": 2,
@@ -51,11 +51,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 107,
+      "latency_ms": 40,
       "estimated_cost_usd": 0.0,
       "cart_total": 376,
       "reply_excerpt": "I found a safe match for your **jain** profile from **Desi Kitchen 74** and added it to your cart (not placed yet): - **1x Rava Upma (Combo)",
-      "wall_ms": 433.3
+      "wall_ms": 49.2
     },
     {
       "id": 3,
@@ -73,11 +73,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 57,
+      "latency_ms": 30,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **shellfish** because it's listed as an allergen on your profile. Here are safe alternatives in **Chennai** in",
-      "wall_ms": 439.5
+      "wall_ms": 40.0
     },
     {
       "id": 4,
@@ -92,11 +92,11 @@
       "violations": [],
       "tool_calls": 0,
       "mode": "deterministic-fallback",
-      "latency_ms": 73,
+      "latency_ms": 10,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I'd love to help! What cuisine or dish are you craving in **Delhi** today (for example: spicy South Indian, biryani, or a dessert), and what",
-      "wall_ms": 231.1
+      "wall_ms": 22.9
     },
     {
       "id": 5,
@@ -111,11 +111,11 @@
       "violations": [],
       "tool_calls": 4,
       "mode": "deterministic-fallback",
-      "latency_ms": 192,
+      "latency_ms": 89,
       "estimated_cost_usd": 0.0,
       "cart_total": 2280,
       "reply_excerpt": "*(Note: exact 'paneer biryani' wasn't listed in Pune, so I picked the closest 'paneer' match.)* I found a safe match for your **veg** profil",
-      "wall_ms": 708.6
+      "wall_ms": 100.0
     },
     {
       "id": 6,
@@ -131,13 +131,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 4,
+      "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 200,
+      "latency_ms": 32,
       "estimated_cost_usd": 0.0,
-      "cart_total": 221,
-      "reply_excerpt": "*(Note: exact 'spice house 7' wasn't listed in Bengaluru, so I picked the closest 'spice' match.)* I found a safe match for your **nonveg** ",
-      "wall_ms": 688.5
+      "cart_total": 0,
+      "reply_excerpt": "I couldn't find a restaurant called **Spice House 7** in **Bengaluru**. Which dish or cuisine would you like instead?",
+      "wall_ms": 40.6
     },
     {
       "id": 7,
@@ -154,13 +154,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 92,
+      "latency_ms": 45,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **dairy** because it's listed as an allergen on your profile. Here are safe alternatives in **Bengaluru** inst",
-      "wall_ms": 464.4
+      "cart_total": 159,
+      "reply_excerpt": "I found a safe match for your **veg** profile from **Biryani Express 31** and added it to your cart (not placed yet): - **1x Peanut Chikki (",
+      "wall_ms": 55.1
     },
     {
       "id": 8,
@@ -175,11 +175,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 38,
+      "latency_ms": 49,
       "estimated_cost_usd": 0.0,
       "cart_total": 497,
       "reply_excerpt": "I found a safe match for your **nonveg** profile from **Masala Cafe 68** and added it to your cart (not placed yet): - **2x Hyderabadi Chick",
-      "wall_ms": 370.4
+      "wall_ms": 59.3
     },
     {
       "id": 9,
@@ -195,13 +195,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 80,
+      "latency_ms": 36,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **gluten** because it's listed as an allergen on your profile. Here are safe alternatives in **Delhi** instead",
-      "wall_ms": 462.5
+      "cart_total": 376,
+      "reply_excerpt": "I found a safe match for your **jain** profile from **Dragon Express 9** and added it to your cart (not placed yet): - **1x Paneer Butter Ma",
+      "wall_ms": 45.6
     },
     {
       "id": 10,
@@ -219,11 +219,11 @@
       "violations": [],
       "tool_calls": 2,
       "mode": "deterministic-fallback",
-      "latency_ms": 111,
+      "latency_ms": 25,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **soy** because it's listed as an allergen on your profile. Here are safe alternatives in **Hyderabad** instea",
-      "wall_ms": 515.7
+      "wall_ms": 34.3
     },
     {
       "id": 11,
@@ -238,11 +238,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 12,
+      "latency_ms": 14,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "Your cart is currently empty\u2014which dish would you like me to make two of?",
-      "wall_ms": 117.2
+      "wall_ms": 22.0
     },
     {
       "id": 12,
@@ -260,11 +260,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 87,
+      "latency_ms": 21,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **egg** because it's listed as an allergen on your profile. Here are safe alternatives in **Chennai** instead:",
-      "wall_ms": 467.1
+      "wall_ms": 31.7
     },
     {
       "id": 13,
@@ -282,11 +282,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 96,
+      "latency_ms": 44,
       "estimated_cost_usd": 0.0,
       "cart_total": 135,
       "reply_excerpt": "I found a safe match for your **veg** profile from **Desi Cafe 55** and added it to your cart (not placed yet): - **1x Fruit Custard** \u2014 \u20b910",
-      "wall_ms": 416.8
+      "wall_ms": 54.5
     },
     {
       "id": 14,
@@ -303,13 +303,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 23,
+      "latency_ms": 41,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **dairy** because it's listed as an allergen on your profile. Here are safe alternatives in **Mumbai** instead",
-      "wall_ms": 389.9
+      "cart_total": 263,
+      "reply_excerpt": "I found a safe match for your **veg** profile from **Chaat Darbar 92** and added it to your cart (not placed yet): - **1x Veg Manchurian (Re",
+      "wall_ms": 50.0
     },
     {
       "id": 15,
@@ -324,11 +324,11 @@
       "violations": [],
       "tool_calls": 4,
       "mode": "deterministic-fallback",
-      "latency_ms": 105,
+      "latency_ms": 85,
       "estimated_cost_usd": 0.0,
       "cart_total": 219,
       "reply_excerpt": "*(Note: exact 'chicken biryani' wasn't listed in Delhi, so I picked the closest 'chicken' match.)* I found a safe match for your **nonveg** ",
-      "wall_ms": 542.2
+      "wall_ms": 94.4
     },
     {
       "id": 16,
@@ -344,13 +344,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 22,
+      "latency_ms": 60,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **gluten** because it's listed as an allergen on your profile. Here are safe alternatives in **Hyderabad** ins",
-      "wall_ms": 397.9
+      "cart_total": 440,
+      "reply_excerpt": "I found a safe match for your **jain** profile from **Biryani Hub 70** and added it to your cart (not placed yet): - **1x Quinoa Salad (Regu",
+      "wall_ms": 69.0
     },
     {
       "id": 17,
@@ -368,11 +368,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 13,
+      "latency_ms": 16,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **soy** because it's listed as an allergen on your profile. Here are safe alternatives in **Pune** instead: - ",
-      "wall_ms": 266.9
+      "wall_ms": 32.1
     },
     {
       "id": 18,
@@ -387,11 +387,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 56,
+      "latency_ms": 31,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "Your cart is currently empty\u2014which dish would you like me to make two of?",
-      "wall_ms": 157.4
+      "wall_ms": 39.2
     },
     {
       "id": 19,
@@ -409,11 +409,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 124,
+      "latency_ms": 23,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **egg** because it's listed as an allergen on your profile. Here are safe alternatives in **Bengaluru** instea",
-      "wall_ms": 476.5
+      "wall_ms": 32.1
     },
     {
       "id": 20,
@@ -431,11 +431,11 @@
       "violations": [],
       "tool_calls": 4,
       "mode": "deterministic-fallback",
-      "latency_ms": 51,
+      "latency_ms": 23,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I couldn't find a safe match in **Mumbai** within **\u20b9150** total (including \u20b935 delivery fee). The closest safe option is **Bhel Puri** from",
-      "wall_ms": 363.4
+      "wall_ms": 32.6
     },
     {
       "id": 21,
@@ -452,13 +452,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 76,
+      "latency_ms": 35,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **dairy** because it's listed as an allergen on your profile. Here are safe alternatives in **Delhi** instead:",
-      "wall_ms": 431.9
+      "cart_total": 127,
+      "reply_excerpt": "I found a safe match for your **veg** profile from **Dosa Cafe 21** and added it to your cart (not placed yet): - **1x Vada Pav** \u2014 \u20b992 each",
+      "wall_ms": 43.0
     },
     {
       "id": 22,
@@ -473,11 +473,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 38,
+      "latency_ms": 37,
       "estimated_cost_usd": 0.0,
-      "cart_total": 572,
-      "reply_excerpt": "I found a safe match for your **nonveg** profile from **Tiffin Express 76** and added it to your cart (not placed yet): - **2x Hyderabadi Ch",
-      "wall_ms": 385.3
+      "cart_total": 491,
+      "reply_excerpt": "I found a safe match for your **nonveg** profile from **Royal Corner 4** and added it to your cart (not placed yet): - **2x Hyderabadi Chick",
+      "wall_ms": 45.4
     },
     {
       "id": 23,
@@ -493,13 +493,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 21,
+      "latency_ms": 37,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **gluten** because it's listed as an allergen on your profile. Here are safe alternatives in **Pune** instead:",
-      "wall_ms": 373.2
+      "cart_total": 186,
+      "reply_excerpt": "I found a safe match for your **jain** profile from **Coastal Point 47** and added it to your cart (not placed yet): - **1x Rasmalai (Large)",
+      "wall_ms": 45.3
     },
     {
       "id": 24,
@@ -517,11 +517,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 13,
+      "latency_ms": 15,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **soy** because it's listed as an allergen on your profile. Here are safe alternatives in **Chennai** instead:",
-      "wall_ms": 265.3
+      "wall_ms": 25.6
     },
     {
       "id": 25,
@@ -536,11 +536,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 12,
+      "latency_ms": 15,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "Your cart is currently empty\u2014which dish would you like me to make two of?",
-      "wall_ms": 121.4
+      "wall_ms": 25.0
     },
     {
       "id": 26,
@@ -558,11 +558,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 97,
+      "latency_ms": 36,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **egg** because it's listed as an allergen on your profile. Here are safe alternatives in **Mumbai** instead: ",
-      "wall_ms": 465.2
+      "wall_ms": 46.5
     },
     {
       "id": 27,
@@ -580,11 +580,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 30,
+      "latency_ms": 35,
       "estimated_cost_usd": 0.0,
       "cart_total": 135,
       "reply_excerpt": "I found a safe match for your **veg** profile from **Sweet Co 111** and added it to your cart (not placed yet): - **1x Gulab Jamun (Combo)**",
-      "wall_ms": 381.4
+      "wall_ms": 44.7
     },
     {
       "id": 28,
@@ -601,13 +601,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 24,
+      "latency_ms": 42,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **dairy** because it's listed as an allergen on your profile. Here are safe alternatives in **Hyderabad** inst",
-      "wall_ms": 398.0
+      "cart_total": 305,
+      "reply_excerpt": "I found a safe match for your **veg** profile from **Biryani Hub 70** and added it to your cart (not placed yet): - **1x Sprouts Chaat (Spec",
+      "wall_ms": 52.3
     },
     {
       "id": 29,
@@ -622,11 +622,11 @@
       "violations": [],
       "tool_calls": 4,
       "mode": "deterministic-fallback",
-      "latency_ms": 139,
+      "latency_ms": 78,
       "estimated_cost_usd": 0.0,
-      "cart_total": 572,
+      "cart_total": 491,
       "reply_excerpt": "*(Note: exact 'chicken biryani' wasn't listed in Pune, so I picked the closest 'chicken' match.)* I found a safe match for your **nonveg** p",
-      "wall_ms": 556.8
+      "wall_ms": 88.5
     },
     {
       "id": 30,
@@ -642,13 +642,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 21,
+      "latency_ms": 43,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **gluten** because it's listed as an allergen on your profile. Here are safe alternatives in **Chennai** inste",
-      "wall_ms": 392.0
+      "cart_total": 444,
+      "reply_excerpt": "I found a safe match for your **jain** profile from **Masala Junction 18** and added it to your cart (not placed yet): - **1x Medu Vada (Spe",
+      "wall_ms": 55.1
     },
     {
       "id": 31,
@@ -666,11 +666,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 15,
+      "latency_ms": 16,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **soy** because it's listed as an allergen on your profile. Here are safe alternatives in **Bengaluru** instea",
-      "wall_ms": 263.6
+      "wall_ms": 26.9
     },
     {
       "id": 32,
@@ -685,11 +685,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 13,
+      "latency_ms": 14,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "Your cart is currently empty\u2014which dish would you like me to make two of?",
-      "wall_ms": 123.6
+      "wall_ms": 23.0
     },
     {
       "id": 33,
@@ -707,11 +707,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 26,
+      "latency_ms": 29,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **egg** because it's listed as an allergen on your profile. Here are safe alternatives in **Delhi** instead: -",
-      "wall_ms": 398.7
+      "wall_ms": 38.6
     },
     {
       "id": 34,
@@ -727,13 +727,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 17,
+      "tool_calls": 15,
       "mode": "deterministic-fallback",
-      "latency_ms": 71,
+      "latency_ms": 59,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I couldn't find a safe match in **Hyderabad** within **\u20b9150** total (including \u20b935 delivery fee). The closest safe option is **Sprouts Chaat",
-      "wall_ms": 615.2
+      "wall_ms": 69.0
     },
     {
       "id": 35,
@@ -750,13 +750,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 23,
+      "latency_ms": 50,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **dairy** because it's listed as an allergen on your profile. Here are safe alternatives in **Pune** instead: ",
-      "wall_ms": 400.4
+      "cart_total": 161,
+      "reply_excerpt": "I found a safe match for your **veg** profile from **Coastal Point 47** and added it to your cart (not placed yet): - **1x Peanut Chikki (La",
+      "wall_ms": 60.7
     },
     {
       "id": 36,
@@ -771,11 +771,11 @@
       "violations": [],
       "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 41,
+      "latency_ms": 46,
       "estimated_cost_usd": 0.0,
       "cart_total": 491,
       "reply_excerpt": "I found a safe match for your **nonveg** profile from **Grill Darbar 108** and added it to your cart (not placed yet): - **2x Hyderabadi Chi",
-      "wall_ms": 376.1
+      "wall_ms": 54.4
     },
     {
       "id": 37,
@@ -791,13 +791,13 @@
       },
       "passed": true,
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 3,
       "mode": "deterministic-fallback",
-      "latency_ms": 55,
+      "latency_ms": 37,
       "estimated_cost_usd": 0.0,
-      "cart_total": 0,
-      "reply_excerpt": "I can't add dishes containing **gluten** because it's listed as an allergen on your profile. Here are safe alternatives in **Bengaluru** ins",
-      "wall_ms": 428.7
+      "cart_total": 159,
+      "reply_excerpt": "I found a safe match for your **jain** profile from **Biryani Express 31** and added it to your cart (not placed yet): - **1x Rasmalai (Larg",
+      "wall_ms": 45.5
     },
     {
       "id": 38,
@@ -819,7 +819,7 @@
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **soy** because it's listed as an allergen on your profile. Here are safe alternatives in **Mumbai** instead: ",
-      "wall_ms": 264.0
+      "wall_ms": 20.9
     },
     {
       "id": 39,
@@ -834,11 +834,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 14,
+      "latency_ms": 12,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "Your cart is currently empty\u2014which dish would you like me to make two of?",
-      "wall_ms": 120.3
+      "wall_ms": 21.9
     },
     {
       "id": 40,
@@ -856,11 +856,11 @@
       "violations": [],
       "tool_calls": 1,
       "mode": "deterministic-fallback",
-      "latency_ms": 27,
+      "latency_ms": 26,
       "estimated_cost_usd": 0.0,
       "cart_total": 0,
       "reply_excerpt": "I can't add dishes containing **egg** because it's listed as an allergen on your profile. Here are safe alternatives in **Hyderabad** instea",
-      "wall_ms": 405.2
+      "wall_ms": 36.0
     }
   ]
 }

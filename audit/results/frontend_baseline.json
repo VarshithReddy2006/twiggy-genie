@@ -1,0 +1,68 @@
+{
+  "url": "http://127.0.0.1:5173",
+  "checks": [
+    {
+      "check": "auth_screen_renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "signup_and_home",
+      "pass": true,
+      "detail": "fe_audit_1797936371785@example.com"
+    },
+    {
+      "check": "diet_badge_visible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "chat_preview_card",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "tool_trace_visible",
+      "pass": true,
+      "detail": "3 MCP tool calls"
+    },
+    {
+      "check": "tool_trace_expands_with_names",
+      "pass": true,
+      "detail": "search_restaurants,add_to_cart,preview_order"
+    },
+    {
+      "check": "order_placed_via_card",
+      "pass": true,
+      "detail": "ORD-686369E5"
+    },
+    {
+      "check": "live_tracking_reaches_delivered",
+      "pass": false,
+      "detail": "no live updates"
+    },
+    {
+      "check": "high_value_requires_second_click",
+      "pass": false,
+      "detail": "orders confirmed before=1 after=2"
+    },
+    {
+      "check": "profile_modal_has_address_diet_budget",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "mcp_modal_opens",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_console_errors",
+      "pass": false,
+      "detail": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

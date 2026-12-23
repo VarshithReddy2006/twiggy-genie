@@ -1,7 +1,7 @@
 services:
   - type: web
     name: twiggy-genie-api
-    env: docker
+    runtime: docker
     plan: free
     healthCheckPath: /health
     envVars:
@@ -10,7 +10,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: LLM_PROVIDER
-        value: groq
+        value: nemotron
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
@@ -31,7 +31,13 @@ services:
         sync: false
       - key: ORDER_SIM_INTERVAL_SECONDS
         value: "12"
+      - key: AGENT_TURN_BUDGET_SECONDS
+        value: "60"
       - key: CORS_ORIGINS
         sync: false
       - key: DATA_DIR
         value: /app/data
+      - key: ENABLE_PERSONALIZED_DISCOVERY
+        value: "true"
+      - key: DISCOVERY_IMAGE_HOSTS
+        value: images.pexels.com,upload.wikimedia.org,thumb.wikimedia.org

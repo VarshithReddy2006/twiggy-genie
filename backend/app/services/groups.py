@@ -23,6 +23,7 @@ from backend.app.models import (
 from backend.app.schemas import normalize_allergens, normalize_diet
 from backend.app.services.commerce import (
     _ORDER_EVENT_NOTES,
+    _call_in_app_loop,
     _schedule_order_simulator,
     compute_delivery_fee,
     compute_eta_minutes,
@@ -56,6 +57,11 @@ def unsubscribe_group(code: str, q: asyncio.Queue) -> None:
 
 
 def _broadcast_group(code: str, payload: dict[str, Any]) -> None:
+    # asyncio.Queue is not thread-safe: deliver on the serving event loop (fixes sync threadpool SSE bug).
+    _call_in_app_loop(_broadcast_group_now, code, payload)
+
+
+def _broadcast_group_now(code: str, payload: dict[str, Any]) -> None:
     for q in list(_group_subscribers.get(code, [])):
         try:
             q.put_nowait(payload)
@@ -263,6 +269,7 @@ def add_group_item(
     validate_add_to_cart(db, pseudo_friend, restaurant, dish)
 
     group.restaurant_id = restaurant.id
+    edit_token = secrets.token_urlsafe(18)
     item = GroupOrderItem(
         group_order_id=group.id,
         participant_name=clean_name,
@@ -270,13 +277,16 @@ def add_group_item(
         participant_allergens_json=json.dumps(allergens),
         dish_id=dish.id,
         quantity=quantity,
+        edit_token=edit_token,
     )
     db.add(item)
     db.commit()
+    db.refresh(item)
     db.refresh(group)
     view = serialize_group_order(db, group)
     _broadcast_group(group.id, view)
-    return view
+    # Return the secret edit_token ONLY to the friend who just added this item (never on public GET /stream).
+    return {**view, "added_item_id": item.id, "edit_token": edit_token}
 
 
 def remove_group_item(
@@ -285,7 +295,7 @@ def remove_group_item(
     item_id: int,
     *,
     actor_user: User | None = None,
-    participant_name: str | None = None,
+    edit_token: str | None = None,
 ) -> dict[str, Any]:
     group = _get_group_or_404(db, code)
     if group.status != "OPEN":
@@ -295,9 +305,13 @@ def remove_group_item(
         raise GuardrailViolation("ITEM_NOT_FOUND", "Group item not found.", status_code=404)
 
     is_host = actor_user is not None and actor_user.id == group.host_user_id
-    is_owner = participant_name and participant_name.strip().lower() == item.participant_name.strip().lower()
+    is_owner = bool(edit_token and item.edit_token and secrets.compare_digest(edit_token.strip(), item.edit_token))
     if not is_host and not is_owner:
-        raise GuardrailViolation("FORBIDDEN", "Only the host or the friend who added this item can remove it.", status_code=403)
+        raise GuardrailViolation(
+            "FORBIDDEN",
+            "Only the host or the browser that added this item (valid edit_token) can remove it.",
+            status_code=403,
+        )
 
     db.delete(item)
     db.flush()

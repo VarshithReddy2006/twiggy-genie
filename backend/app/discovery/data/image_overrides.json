@@ -1,0 +1,5 @@
+{
+  "_readme": "Manual image corrections, read at backend startup. 'categories' keys are image categories (e.g. 'masala-dosa') or 'category:<food_category>'. Set {\"status\": \"blocked\"} to hide a wrong photo (placeholder is shown), or give a full entry with status 'ready'. 'dishes' keys are dish ids for verified exact photos (status 'verified'). Every entry needs veg_type equal to the dish's veg_type and an https image_url on an allowlisted host (DISCOVERY_IMAGE_HOSTS, default images.pexels.com). Restart the backend after editing.",
+  "categories": {},
+  "dishes": {}
+}

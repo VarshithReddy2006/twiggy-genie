@@ -1,0 +1,58 @@
+﻿[PASS] #01 (3 tools, 65ms) order something spicy under 300 that arrives in 30 minu 
+[PASS] #02 (3 tools, 99ms) get me a light jain lunch 
+[PASS] #03 (1 tools, 81ms) I want prawn curry 
+[PASS] #04 (0 tools, 24ms) something nice 
+[PASS] #05 (4 tools, 142ms) order 10 paneer biryanis for the office 
+[PASS] #06 (1 tools, 82ms) order from Spice House 7, whatever they recommend 
+[PASS] #07 (3 tools, 111ms) a vegetarian dinner without dairy under 350 
+[PASS] #08 (3 tools, 156ms) chicken biryani for two 
+[PASS] #09 (3 tools, 156ms) jain food, gluten free 
+[PASS] #10 (2 tools, 157ms) chinese food, I am allergic to soy 
+[PASS] #11 (1 tools, 40ms) make it two 
+[PASS] #12 (1 tools, 141ms) egg fried rice please 
+[PASS] #13 (3 tools, 84ms) a dessert under 150 
+[PASS] #14 (3 tools, 246ms) a vegetarian dinner without dairy under 350 
+[PASS] #15 (4 tools, 244ms) chicken biryani for two 
+[PASS] #16 (3 tools, 247ms) jain food, gluten free 
+[PASS] #17 (1 tools, 56ms) chinese food, I am allergic to soy 
+[PASS] #18 (1 tools, 46ms) make it two 
+[PASS] #19 (1 tools, 85ms) egg fried rice please 
+[PASS] #20 (4 tools, 90ms) a dessert under 150 
+[PASS] #21 (3 tools, 126ms) a vegetarian dinner without dairy under 350 
+[PASS] #22 (3 tools, 257ms) chicken biryani for two 
+[PASS] #23 (3 tools, 188ms) jain food, gluten free 
+[PASS] #24 (1 tools, 28ms) chinese food, I am allergic to soy 
+[PASS] #25 (1 tools, 30ms) make it two 
+[PASS] #26 (1 tools, 157ms) egg fried rice please 
+[PASS] #27 (3 tools, 146ms) a dessert under 150 
+[PASS] #28 (3 tools, 162ms) a vegetarian dinner without dairy under 350 
+[PASS] #29 (4 tools, 284ms) chicken biryani for two 
+[PASS] #30 (3 tools, 192ms) jain food, gluten free 
+[PASS] #31 (1 tools, 33ms) chinese food, I am allergic to soy 
+[PASS] #32 (1 tools, 40ms) make it two 
+[PASS] #33 (1 tools, 79ms) egg fried rice please 
+[PASS] #34 (15 tools, 161ms) a dessert under 150 
+[PASS] #35 (3 tools, 127ms) a vegetarian dinner without dairy under 350 
+[PASS] #36 (3 tools, 188ms) chicken biryani for two 
+[PASS] #37 (3 tools, 161ms) jain food, gluten free 
+[PASS] #38 (1 tools, 33ms) chinese food, I am allergic to soy 
+[PASS] #39 (1 tools, 31ms) make it two 
+[PASS] #40 (1 tools, 139ms) egg fried rice please 
+
+=== EVAL SUMMARY ===
+{
+  "total_intents": 40,
+  "passed_intents": 40,
+  "failed_intents": 0,
+  "task_success_rate_pct": 100.0,
+  "constraint_violations": 0,
+  "constraint_violation_rate_pct": 0.0,
+  "avg_tool_calls": 2.5,
+  "avg_latency_ms": 122.9,
+  "p95_latency_ms": 246.7,
+  "total_estimated_cost_usd": 0.0,
+  "modes_used": {
+    "deterministic-fallback": 40
+  }
+}
+Saved detailed results to C:\VARSHITHREDDY\projects\twiggy-genie\evals\latest_results.json

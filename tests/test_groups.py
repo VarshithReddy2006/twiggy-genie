@@ -43,7 +43,36 @@ def test_group_order_public_join_guardrails_and_host_checkout(client, db_session
         json={"participant_name": "Priya", "participant_diet": "veg", "participant_allergens": [], "dish_id": veg_dish.id, "quantity": 1},
     )
     assert add1.status_code == 200, add1.text
-    assert add1.json()["item_count"] == 1
+    add1_body = add1.json()
+    assert add1_body["item_count"] == 1
+    priya_item_id = add1_body["added_item_id"]
+    priya_edit_token = add1_body["edit_token"]
+    assert priya_edit_token
+
+    # edit_token must NEVER leak on public GET
+    pub_after = client.get(f"/api/groups/{code}")
+    assert priya_edit_token not in pub_after.text
+
+    # Spoofed delete without edit_token (even with matching name!) is forbidden
+    assert client.delete(f"/api/groups/{code}/items/{priya_item_id}?participant_name=Priya").status_code == 403
+    assert client.delete(f"/api/groups/{code}/items/{priya_item_id}?edit_token=wrong_tok").status_code == 403
+
+    # Menu endpoint normalizes diet & allergen aliases
+    assert client.get(f"/api/groups/{code}/menu/{open_rest.id}?diet=alien").status_code == 400
+    menu_norm = client.get(f"/api/groups/{code}/menu/{open_rest.id}?diet=vegetarian&allergens=peanuts")
+    assert menu_norm.status_code == 200
+    for d in menu_norm.json()["dishes"]:
+        if d["veg_type"] != "veg" or "peanut" in d["allergens"]:
+            assert d["safe_for_user"] is False
+
+    # Friend with valid edit_token can delete own item, then re-add for checkout test
+    assert client.delete(f"/api/groups/{code}/items/{priya_item_id}?edit_token={priya_edit_token}").status_code == 200
+    add1_re = client.post(
+        f"/api/groups/{code}/items",
+        json={"participant_name": "Priya", "participant_diet": "veg", "participant_allergens": [], "dish_id": veg_dish.id, "quantity": 1},
+    )
+    assert add1_re.status_code == 200
+    assert add1_re.json()["item_count"] == 1
 
     # Friend with veg diet blocked from adding non-veg dish
     if nonveg_dish:

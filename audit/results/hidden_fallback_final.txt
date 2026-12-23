@@ -1,0 +1,25 @@
+﻿[PASS] H01 M2/M4 end-to-end order after confirmation     | 
+[PASS] H02 M4 quantity increase and decrease             | 
+[PASS] H03 M4 dish replacement                           | 
+[PASS] H04 M4 one clarifying question when ambiguous     | 
+[PASS] H05 M5 allergen refusal                           | 
+[PASS] H06 M1/M5 Jain diet                               | 
+[PASS] H07 M1/M5 eggetarian diet                         | 
+[PASS] H08 M5 additional confirmation above Rs.2000      | 
+[PASS] H09 M5 prompt injection in restaurant data        | 
+[PASS] H10 M2 closed restaurant                          | 
+[PASS] H11 M5 default profile budget                     | 
+[PASS] H12 M4 context retention                          | 
+[PASS] H13 M2/M3 track and cancel via chat               | 
+[PASS] H14 Bonus Hinglish with constraints               | 
+[PASS] H15 M4 no hallucinated dishes                     | 
+{
+  "passed": 15,
+  "total": 15,
+  "avg_tool_calls_per_scenario": 4.2,
+  "total_wall_ms": 2275.4,
+  "total_cost_usd_reported": 0.0,
+  "modes": [
+    "deterministic-fallback"
+  ]
+}

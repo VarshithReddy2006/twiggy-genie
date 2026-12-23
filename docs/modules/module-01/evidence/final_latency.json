@@ -1,0 +1,19 @@
+{
+  "cold_http_ms": 488.0,
+  "cold_server_ms": 48.1,
+  "cold_weather_present": true,
+  "warm_runs": 20,
+  "warm_keepalive_http_min_ms": 21.16,
+  "warm_keepalive_http_median_ms": 24.57,
+  "warm_keepalive_http_p95_ms": 39.1,
+  "warm_keepalive_http_max_ms": 178.28,
+  "warm_server_median_ms": 18.25,
+  "warm_server_p95_ms": 31.8,
+  "cache_control": "private, no-store",
+  "explore_status": 200,
+  "cart_after_explore": 0,
+  "usual_order_status": 200,
+  "usual_button_visible_after_order": true,
+  "usual_revalidated_count": 1,
+  "usual_dish_match": true
+}

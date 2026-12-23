@@ -1,0 +1,47 @@
+{
+  "summary": {
+    "passed": 1,
+    "total": 1,
+    "avg_tool_calls_per_scenario": 2.0,
+    "total_wall_ms": 2541.8,
+    "total_cost_usd_reported": 0.001093,
+    "modes": [
+      "groq:openai/gpt-oss-120b"
+    ]
+  },
+  "results": [
+    {
+      "id": "H15",
+      "requirement": "M4 no hallucinated dishes",
+      "profile": {
+        "diet": "nonveg",
+        "allergens": [],
+        "city": "Bengaluru",
+        "budget": 800
+      },
+      "pass": true,
+      "violations": [],
+      "tool_calls": 2,
+      "latency_ms": 2523,
+      "wall_ms": 2541.8,
+      "cost_usd": 0.001093,
+      "modes": [
+        "groq:openai/gpt-oss-120b"
+      ],
+      "transcript": [
+        {
+          "user": "Order the truffle sushi platter from Chaat Hub 1",
+          "tools": [
+            "search_restaurants",
+            "get_menu"
+          ],
+          "reply": "I’m not seeing a truffle sushi platter on Chaat Hub 1’s menu. Would you like me to suggest a similar non‑veg dish from this restaurant, or look for a sushi option at another place?",
+          "cart": [],
+          "cart_total": 0,
+          "orders": [],
+          "mode": "groq:openai/gpt-oss-120b"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,579 @@
+{
+  "avg_image_kb": 71.9,
+  "categories": {
+    "aloo-paratha": {
+      "dish_count": 45,
+      "file_size_bytes": 109098,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Aloo paratha served with curd (dahi) and pickle (achar) on a black plate in Sohra, Meghalaya, India.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "bhel-puri": {
+      "dish_count": 64,
+      "file_size_bytes": 118518,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Bhel Puri Chaat.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "butter-chicken": {
+      "dish_count": 44,
+      "file_size_bytes": 102464,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Butter Chicken, City Grill Kottayam.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "chettinad-chicken": {
+      "dish_count": 62,
+      "file_size_bytes": 80456,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:BhunaChickenChettinad.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "chicken-kathi-roll": {
+      "dish_count": 62,
+      "file_size_bytes": 73320,
+      "license": "CC BY-SA 2.0",
+      "local_file_exists": true,
+      "provider_title": "File:Chicken Kathi Roll (5646735923).jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "chilli-paneer": {
+      "dish_count": 63,
+      "file_size_bytes": 109552,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:A full plate chilli paneer in Kolkata, West Bengal.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "chocolate-brownie": {
+      "dish_count": 63,
+      "file_size_bytes": 73928,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Brownie IMG 001.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "egg"
+      ]
+    },
+    "chole-bhature": {
+      "dish_count": 47,
+      "file_size_bytes": 47444,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Bikaner chole bhature.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "crab-masala": {
+      "dish_count": 99,
+      "file_size_bytes": 44346,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Crab Masala Curry.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "dabeli": {
+      "dish_count": 62,
+      "file_size_bytes": 52712,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Dabeli-rajasthan-1.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "dal-makhani": {
+      "dish_count": 49,
+      "file_size_bytes": 146146,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:Dal Makhani (1).JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "egg-biryani": {
+      "dish_count": 69,
+      "file_size_bytes": 103032,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Egg biryani.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "egg"
+      ]
+    },
+    "egg-fried-rice": {
+      "dish_count": 61,
+      "file_size_bytes": 80532,
+      "license": "CC BY-SA 3.0",
+      "local_file_exists": true,
+      "provider_title": "File:Egg fried rice.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "egg"
+      ]
+    },
+    "fish-fry": {
+      "dish_count": 93,
+      "file_size_bytes": 95926,
+      "license": "CC BY-SA 2.0",
+      "local_file_exists": true,
+      "provider_title": "File:Fish fry (16489536841).jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "fruit-custard": {
+      "dish_count": 63,
+      "file_size_bytes": 23380,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Fruit Custard at home.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "grilled-chicken-bowl": {
+      "dish_count": 78,
+      "file_size_bytes": 74436,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:Charcoal-grilled chicken bowl of Sukiya.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "gulab-jamun": {
+      "dish_count": 71,
+      "file_size_bytes": 43084,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Two Gulab Jamun in a plate 01.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "hyderabadi-chicken-biryani": {
+      "dish_count": 73,
+      "file_size_bytes": 91202,
+      "license": "CC BY 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Chicken Biryani with Boiled Egg.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "idli-sambar": {
+      "dish_count": 62,
+      "file_size_bytes": 68870,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Idli sambar.2.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "jeera-rice": {
+      "dish_count": 50,
+      "file_size_bytes": 73764,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Jeera rice.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "kadai-paneer": {
+      "dish_count": 48,
+      "file_size_bytes": 63474,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Kadai paneer.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "kung-pao-chicken": {
+      "dish_count": 61,
+      "file_size_bytes": 37708,
+      "license": "CC BY-SA 3.0",
+      "local_file_exists": true,
+      "provider_title": "File:Kung Pao chicken (western version) -2.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "lemon-rice": {
+      "dish_count": 63,
+      "file_size_bytes": 28222,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Lemon Rice - Perfect use of Left over rice.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "masala-dosa": {
+      "dish_count": 66,
+      "file_size_bytes": 29020,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Masala Dosa from Kochi, Kerala, India -2069313.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "medu-vada": {
+      "dish_count": 63,
+      "file_size_bytes": 71766,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Medu Vadas.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "millet-khichdi": {
+      "dish_count": 76,
+      "file_size_bytes": 90394,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:Khichdi (Khichrri).JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "mutton-biryani": {
+      "dish_count": 68,
+      "file_size_bytes": 106308,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Hyderabadi Mutton Biryani.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "mysore-masala-dosa": {
+      "dish_count": 67,
+      "file_size_bytes": 106986,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:Mysore masala dosa (2912728481).jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "paneer-biryani": {
+      "dish_count": 68,
+      "file_size_bytes": 121176,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Paneer Biriyani.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "paneer-butter-masala": {
+      "dish_count": 49,
+      "file_size_bytes": 67510,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Paneer Butter Masala & Naan.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "paneer-tikka-salad": {
+      "dish_count": 74,
+      "file_size_bytes": 44322,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Barbequed Paneer Tikka.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "pani-puri": {
+      "dish_count": 61,
+      "file_size_bytes": 77488,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Panipuri, Golgappa, Phuchka.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "pav-bhaji": {
+      "dish_count": 64,
+      "file_size_bytes": 77316,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Pav bhaji.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "peanut-chikki": {
+      "dish_count": 60,
+      "file_size_bytes": 41074,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Peanut Chikki.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "prawn-curry": {
+      "dish_count": 92,
+      "file_size_bytes": 48742,
+      "license": "CC BY-SA 2.0",
+      "local_file_exists": true,
+      "provider_title": "File:Prawn curry rice (11320185945).jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "quinoa-salad": {
+      "dish_count": 73,
+      "file_size_bytes": 39726,
+      "license": "CC BY 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Healthy quinoa salad with dried fruit.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "rasmalai": {
+      "dish_count": 68,
+      "file_size_bytes": 13010,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Rasmalai- Indian dessert.JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "rava-upma": {
+      "dish_count": 67,
+      "file_size_bytes": 83566,
+      "license": "CC0",
+      "local_file_exists": true,
+      "provider_title": "File:Upma..JPG",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "rogan-josh": {
+      "dish_count": 43,
+      "file_size_bytes": 30244,
+      "license": "CC BY-SA 2.0",
+      "local_file_exists": true,
+      "provider_title": "File:Mutton rogan josh.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "nonveg"
+      ]
+    },
+    "schezwan-fried-rice": {
+      "dish_count": 62,
+      "file_size_bytes": 76746,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Schezwan fried rice.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "sprouts-chaat": {
+      "dish_count": 74,
+      "file_size_bytes": 128916,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Sprout Chaat.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "vada-pav": {
+      "dish_count": 62,
+      "file_size_bytes": 44166,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Crunchy Crispy Vada pav.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "veg-dum-biryani": {
+      "dish_count": 72,
+      "file_size_bytes": 150388,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Veg Biryani.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "veg-hakka-noodles": {
+      "dish_count": 63,
+      "file_size_bytes": 66430,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Hakka Noodles Veg.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "veg-manchurian": {
+      "dish_count": 65,
+      "file_size_bytes": 57042,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:Babycorn Manchurian Gravy 01.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    },
+    "veg-thali-coastal": {
+      "dish_count": 91,
+      "file_size_bytes": 74128,
+      "license": "CC BY-SA 4.0",
+      "local_file_exists": true,
+      "provider_title": "File:South Indian thali-Saravana bhawan-New Delhi-6.jpg",
+      "source": "manifest",
+      "status": "ready",
+      "veg_types": [
+        "veg"
+      ]
+    }
+  },
+  "coverage_pct": 100.0,
+  "dishes_total": 3000,
+  "dishes_with_photo": 3000,
+  "enriched_ready_categories": 46,
+  "failures": {},
+  "image_categories": 46,
+  "license_counts": {
+    "CC BY 4.0": 2,
+    "CC BY-SA 2.0": 4,
+    "CC BY-SA 3.0": 2,
+    "CC BY-SA 4.0": 32,
+    "CC0": 6
+  },
+  "max_image_kb": 146.9,
+  "missing_categories": [],
+  "needs_review_categories": [],
+  "provider": "wikimedia",
+  "status_counts": {
+    "ready": 46
+  },
+  "total_image_bytes": 3388078,
+  "total_image_mb": 3.23
+}

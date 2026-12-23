@@ -47,6 +47,8 @@ class Settings:
     # Wall-clock budget for one Genie turn across all LLM steps; the agent answers with what it has when it runs out.
     AGENT_TURN_BUDGET_SECONDS: float = float(os.getenv("AGENT_TURN_BUDGET_SECONDS", "60"))
     CONFIRMATION_TTL_MINUTES: int = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
+    # Module 01: personalised visual discovery screen (set to false to restore the previous welcome screen)
+    ENABLE_PERSONALIZED_DISCOVERY: bool = os.getenv("ENABLE_PERSONALIZED_DISCOVERY", "true").strip().lower() in ("1", "true", "yes", "on")
     HIGH_VALUE_THRESHOLD: int = 2000
     FREE_DELIVERY_THRESHOLD: int = 499
     DELIVERY_FEE: int = 35

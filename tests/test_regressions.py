@@ -486,3 +486,105 @@ def test_p2_11_cancel_is_never_overwritten_by_simulator(client):
             assert final["status"] == "CANCELLED", f"cancel overwritten: {[e['status'] for e in final['events']]}"
         else:
             assert r.json()["detail"]["error_code"] == "ORDER_NOT_CANCELLABLE"
+
+
+# ---------------- ISSUE-P2-12: Nemotron NIM must disable reasoning tokens ----------------
+
+def test_p2_12_nemotron_disables_thinking(client, monkeypatch):
+    import openai
+    from types import SimpleNamespace as NS
+    from backend.app.agent import genie
+
+    captured: list[dict] = []
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured.append(kwargs)
+            return NS(
+                choices=[NS(message=NS(content="Safe alternative ready.", tool_calls=None))],
+                usage=NS(prompt_tokens=20, completion_tokens=5),
+            )
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            self.chat = NS(completions=FakeCompletions())
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    monkeypatch.setattr(
+        genie,
+        "_build_provider_chain",
+        lambda: [("nemotron", {"api_key": "x", "base_url": "https://integrate.api.nvidia.com/v1", "model": "nvidia/nemotron-3.5-lightning-30b-a3b"})],
+    )
+    tok = _eval_token(client, diet="veg", allergens=[], city="Bengaluru", budget=500)
+    evs = _chat(client, tok, "hello")
+    assert any(e == "token" for e, _ in evs)
+    assert captured and captured[0].get("extra_body") == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert captured[0].get("max_tokens") == 1024
+
+
+# ---------------- ISSUE-P2-13: explicit allergen request must get refusal notice ----------------
+
+def test_p2_13_llm_silent_allergen_substitution_gets_refusal_notice(client, monkeypatch):
+    import openai
+    from types import SimpleNamespace as NS
+    from backend.app.agent import genie
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            return NS(
+                choices=[NS(message=NS(content="Here is Schezwan Fried Rice for ₹307.", tool_calls=None))],
+                usage=NS(prompt_tokens=40, completion_tokens=12),
+            )
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            self.chat = NS(completions=FakeCompletions())
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    monkeypatch.setattr(
+        genie,
+        "_build_provider_chain",
+        lambda: [("groq", {"api_key": "x", "base_url": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b"})],
+    )
+    tok = _eval_token(client, diet="nonveg", allergens=["egg"], city="Bengaluru", budget=500)
+    evs = _chat(client, tok, "egg fried rice please")
+    reply = "".join(d["text"] for e, d in evs if e == "token").lower()
+    done = next(d for e, d in evs if e == "done")
+    assert done["refused_unsafe"] is True
+    assert "egg" in reply and ("can't add" in reply or "allergen" in reply)
+    assert "schezwan fried rice" in reply
+
+
+def test_tool_budget_exhaustion_auto_previews_nonempty_cart(client, monkeypatch):
+    import openai
+    from types import SimpleNamespace as NS
+    from backend.app.agent import genie
+
+    step = {"n": 0}
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            step["n"] += 1
+            if step["n"] == 1:
+                tc = NS(id="tc1", function=NS(name="add_to_cart", arguments='{"dish_id": "D0001", "quantity": 1}'))
+                return NS(choices=[NS(message=NS(content="", tool_calls=[tc]))], usage=NS(prompt_tokens=20, completion_tokens=5))
+            if kwargs.get("tool_choice") == "none":
+                return NS(choices=[NS(message=NS(content="Preview ready—reply yes to place it.", tool_calls=None))], usage=NS(prompt_tokens=20, completion_tokens=5))
+            # Loop with repeated view_cart calls until tool budget (8) runs out
+            tc = NS(id=f"tc{step['n']}", function=NS(name="view_cart", arguments="{}"))
+            return NS(choices=[NS(message=NS(content="", tool_calls=[tc]))], usage=NS(prompt_tokens=20, completion_tokens=5))
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            self.chat = NS(completions=FakeCompletions())
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    monkeypatch.setattr(
+        genie,
+        "_build_provider_chain",
+        lambda: [("nemotron", {"api_key": "x", "base_url": "https://integrate.api.nvidia.com/v1", "model": "nvidia/nemotron-3.5-lightning-30b-a3b"})],
+    )
+    tok = _eval_token(client, diet="veg", allergens=[], city="Bengaluru", budget=500)
+    evs = _chat(client, tok, "add D0001 please")
+    assert any(e == "preview" for e, _ in evs)
+    assert not any(e == "order_placed" for e, _ in evs)

@@ -154,6 +154,7 @@ export interface ChatMsg {
   streaming?: boolean
   voiceSource?: string | null
   groupCode?: string | null
+  exploreOptions?: ExploreOption[] | null
 }
 
 export interface SuggestionsPayload {
@@ -220,4 +221,132 @@ export interface GroupOrderView {
   total: number
   eta_minutes: number | null
   requires_high_value_confirmation: boolean
+}
+
+// ---------------- Module 01: personalised discovery ----------------
+
+export type DiscoveryAction = 'spicy' | 'budget' | 'surprise' | 'explore_more' | 'usual' | 'quick'
+
+export interface FoodImageInfo {
+  image_type: 'exact' | 'representative' | 'variant' | 'category' | 'placeholder'
+  image_url: string | null
+  srcset: Array<{ url: string; width: number }>
+  image_alt: string
+  icon?: string | null
+  provider?: string | null
+  photographer?: string | null
+  photographer_url?: string | null
+  source_url?: string | null
+  license?: string | null
+  license_url?: string | null
+  attribution_text?: string | null
+  modifications?: string | null
+  avg_color?: string | null
+  illustrative: boolean
+}
+
+export interface ImageCredit {
+  image_category: string
+  display_name: string
+  image_url: string
+  veg_type?: string | null
+  provider?: string | null
+  photographer: string
+  photographer_url?: string | null
+  source_url?: string | null
+  license: string
+  license_url?: string | null
+  attribution_text: string
+  modifications: string
+  status: string
+}
+
+export interface ImageCreditsResponse {
+  attribution?: { text: string; url: string } | null
+  count: number
+  credits: ImageCredit[]
+}
+
+export interface DiscoverySuggestion {
+  category: string
+  category_label: string
+  image_category: string
+  display_name: string
+  dish_id: string
+  dish_name: string
+  restaurant_id: string
+  restaurant_name: string
+  image: FoodImageInfo
+  item_price: number
+  delivery_fee: number
+  estimated_total: number
+  eta_minutes: number
+  eta_is_approximate: boolean
+  starting_price: number
+  starting_price_dish_id: string
+  starting_price_restaurant_id: string
+  restaurant_count: number
+  diet: 'veg' | 'egg' | 'nonveg'
+  jain_friendly: boolean
+  spice_level: number
+  rating: number
+  restaurant_rating: number
+  reason: string
+  reasons: string[]
+  score: number
+}
+
+export interface DiscoveryContextInfo {
+  first_name: string | null
+  city: string
+  meal_slot: string
+  meal_slot_label: string
+  local_time: string
+  timezone: string
+  location_precision: 'address' | 'city'
+  weather: { temperature: number; condition: string; icon?: string | null; bucket?: string | null } | null
+  diet: string
+  allergens: string[]
+  budget: number
+  has_order_history: boolean
+  cart_item_count: number
+}
+
+export interface DiscoveryHome {
+  enabled: boolean
+  action?: DiscoveryAction | null
+  context?: DiscoveryContextInfo | null
+  greeting?: string | null
+  subtitle?: string | null
+  suggestions: DiscoverySuggestion[]
+  quick_actions: Array<{ id: DiscoveryAction; label: string }>
+  notices: string[]
+  empty_reason?: string | null
+  has_more: boolean
+  image_attribution?: { text: string; url: string } | null
+  image_credit_count?: number
+  generated_ms?: number | null
+}
+
+export interface ExploreOption {
+  dish_id: string
+  dish_name: string
+  restaurant_id: string
+  restaurant_name: string
+  item_price: number
+  delivery_fee: number
+  estimated_total: number
+  eta_minutes: number
+  rating: number
+  spice_level: number
+  diet: string
+}
+
+export interface ExploreResult {
+  user_message: string
+  reply: string
+  tool_calls: ToolTrace[]
+  options: ExploreOption[]
+  category: string
+  display_name: string
 }

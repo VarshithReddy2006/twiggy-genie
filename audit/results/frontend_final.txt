@@ -1,0 +1,14 @@
+﻿[PASS] auth_screen_renders :: 
+[PASS] signup_and_home :: fe_audit_1797946621822@example.com
+[PASS] diet_badge_visible :: 
+[PASS] chat_preview_card :: 
+[PASS] tool_trace_visible :: 3 MCP tool calls
+[PASS] tool_trace_expands_with_names :: search_restaurants,add_to_cart,preview_order
+[PASS] order_placed_via_card :: ORD-6066105E
+[PASS] live_tracking_reaches_delivered :: Status is now ACCEPTED  | Status is now PREPARING  | Status is now OUT FOR DELIVERY  | Status is now DELIVERED 
+[PASS] high_value_requires_second_click :: orders confirmed before=1 after=1
+[PASS] high_value_second_click_places_order :: orders confirmed after second click=2
+[PASS] profile_modal_has_address_diet_budget :: 
+[PASS] mcp_modal_opens :: 
+[PASS] no_console_errors :: 
+FRONTEND: 13/13 passed
