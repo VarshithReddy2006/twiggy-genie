@@ -155,6 +155,8 @@ export interface ChatMsg {
   voiceSource?: string | null
   groupCode?: string | null
   exploreOptions?: ExploreOption[] | null
+  restaurantResults?: RestaurantResults | null
+  restaurantComparison?: RestaurantComparisonData | null
 }
 
 export interface SuggestionsPayload {
@@ -349,4 +351,113 @@ export interface ExploreResult {
   options: ExploreOption[]
   category: string
   display_name: string
+  restaurant_results?: RestaurantResults | null
+}
+
+// ---------------- Module 02: intelligent restaurant discovery ----------------
+
+export type RestaurantSortMode = 'recommended' | 'cheapest' | 'fastest' | 'highest_rated' | 'nearest'
+
+export interface RestaurantAlternative {
+  dish_id: string
+  dish_name: string
+  item_price: number
+  delivery_fee: number
+  estimated_total: number
+  eta_minutes: number | null
+  diet: string
+  spice_level: number
+  rating: number
+}
+
+export interface RestaurantResultItem {
+  restaurant_id: string
+  restaurant_name: string
+  restaurant_rating: number
+  cuisine: string
+  city: string
+  is_open: boolean
+  open_hours: string
+  distance_km: number | null
+  distance_is_approximate: boolean
+  eta_minutes: number | null
+  dish_id: string
+  dish_name: string
+  dish_rating: number
+  spice_level: number
+  prep_minutes: number
+  food_category: string
+  image_category: string
+  image_url: string | null
+  image_alt: string
+  image_type: string
+  image_icon?: string | null
+  item_price: number
+  delivery_fee: number
+  estimated_total: number
+  cart_aware_delivery_fee: number
+  cart_aware_total: number
+  same_restaurant_as_cart: boolean
+  cart_conflict: boolean
+  cart_conflict_restaurant_name: string | null
+  diet: 'veg' | 'egg' | 'nonveg' | string
+  jain_friendly: boolean
+  match_type: string
+  badges: string[]
+  recommendation_reason: string
+  reasons: string[]
+  score: number
+  score_components: Record<string, number>
+  previously_ordered: boolean
+  matching_alternatives: RestaurantAlternative[]
+}
+
+export interface RestaurantResults {
+  type: 'restaurant_results' | 'restaurant_empty_state'
+  result_set_id: string
+  query: string
+  category?: string | null
+  mode: 'food' | 'restaurant'
+  sort: RestaurantSortMode
+  filters: Record<string, any>
+  total_matches: number
+  returned_count: number
+  location_precision: string
+  distance_is_approximate: boolean
+  location_label: string
+  sort_notice?: string | null
+  top_summary: string
+  empty_reason?: string | null
+  safe_alternative_hint?: string | null
+  results: RestaurantResultItem[]
+  stats?: Record<string, number>
+  generated_ms?: number
+}
+
+export interface CompareWinner {
+  restaurant_id: string
+  restaurant_name: string
+  value: string
+}
+
+export interface RestaurantComparisonData {
+  type: 'restaurant_comparison'
+  result_set_id?: string | null
+  query: string
+  items: RestaurantResultItem[]
+  winners: Record<string, CompareWinner>
+  diffs: {
+    price_diff: number
+    eta_diff_minutes: number | null
+    rating_diff: number
+  }
+  distance_is_approximate: boolean
+  warnings: string[]
+  summary: string
+}
+
+export interface DiscoveryMenuPreview {
+  restaurant: Restaurant
+  dishes: Dish[]
+  filtered_out_unsafe_count: number
 }

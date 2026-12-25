@@ -85,10 +85,12 @@ def execute_tool_for_user(db: Session, user: User, tool_name: str, args: dict[st
                 veg_only=bool(a.get("veg_only", False)),
                 jain_only=bool(a.get("jain_only", False)),
                 max_price=int(a["max_price"]) if a.get("max_price") is not None else None,
+                max_total_price=int(a["max_total_price"]) if a.get("max_total_price") is not None else None,
                 min_rating=float(a["min_rating"]) if a.get("min_rating") is not None else None,
                 max_eta_minutes=int(a["max_eta_minutes"]) if a.get("max_eta_minutes") is not None else None,
                 spice_level_min=int(a["spice_level_min"]) if a.get("spice_level_min") is not None else None,
                 spice_level_max=int(a["spice_level_max"]) if a.get("spice_level_max") is not None else None,
+                sort=str(a["sort"]).strip().lower() if a.get("sort") else None,
                 wrap_description_for_llm=True,
                 limit=int(a.get("limit", 12)),
             )
@@ -179,6 +181,8 @@ def create_mcp_server() -> FastMCP:
         max_eta_minutes: int | None = None,
         spice_level_min: int | None = None,
         spice_level_max: int | None = None,
+        sort: str | None = None,
+        max_total_price: int | None = None,
     ) -> Annotated[CallToolResult, SearchRestaurantsOutput]:
         """Search restaurants in the user's city (or specified city) with safe dishes matching filters and ETA."""
         return _tool_result(_with_current_user(
@@ -193,10 +197,12 @@ def create_mcp_server() -> FastMCP:
                     "veg_only": veg_only,
                     "jain_only": jain_only,
                     "max_price": max_price,
+                    "max_total_price": max_total_price,
                     "min_rating": min_rating,
                     "max_eta_minutes": max_eta_minutes,
                     "spice_level_min": spice_level_min,
                     "spice_level_max": spice_level_max,
+                    "sort": sort,
                 },
             )
         ))

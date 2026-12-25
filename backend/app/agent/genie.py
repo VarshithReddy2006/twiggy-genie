@@ -308,6 +308,11 @@ class AgentTurnResult:
     provider: str = ""
     failover_errors: list[str] = field(default_factory=list)
     deadline: float | None = None  # time.perf_counter() value by which the turn should finish (P2-10)
+    # Module 02 structured restaurant discovery payloads (emitted over SSE without LLM duplication)
+    restaurant_results: dict[str, Any] | None = None
+    restaurant_results_updated: dict[str, Any] | None = None
+    restaurant_comparison: dict[str, Any] | None = None
+    restaurant_empty_state: dict[str, Any] | None = None
 
 
 _READ_ONLY_TOOLS = {"search_restaurants", "get_menu", "view_cart", "track_order"}
@@ -1537,6 +1542,78 @@ def run_genie_turn(
     if persist_messages:
         db.add(ChatMessage(user_id=user.id, role="user", content=message, tool_calls_json="[]"))
         db.commit()
+
+    # Module 02: deterministic restaurant discovery, comparison & ordinal follow-up resolver (zero LLM).
+    if settings.ENABLE_RESTAURANT_DISCOVERY_V2 and not confirm_high_value:
+        from backend.app.discovery.restaurants import detect_conversational_discovery_action
+
+        disc = detect_conversational_discovery_action(db, user, message)
+        if disc is not None:
+            kind = disc["kind"]
+            if kind == "results":
+                rr = disc["restaurant_results"]
+                if rr["results"]:
+                    res.restaurant_results = rr
+                else:
+                    res.restaurant_empty_state = rr
+                res.reply = disc["reply"]
+                res.mode = "discovery-v2"
+            elif kind == "updated":
+                rr = disc["restaurant_results"]
+                if rr["results"]:
+                    res.restaurant_results_updated = rr
+                else:
+                    res.restaurant_empty_state = rr
+                res.reply = disc["reply"]
+                res.mode = "discovery-v2"
+            elif kind == "comparison":
+                res.restaurant_comparison = disc["restaurant_comparison"]
+                res.reply = disc["reply"]
+                res.mode = "discovery-v2"
+            elif kind == "clarify":
+                res.asked_clarifying_question = True
+                res.reply = disc["reply"]
+                res.mode = "discovery-v2"
+            elif kind == "menu":
+                out = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": disc["restaurant_id"]}, res)
+                if out.get("blocked"):
+                    res.reply = out.get("message", "Could not load menu.")
+                else:
+                    dishes = out.get("dishes", [])
+                    top = dishes[:5]
+                    lines = [f"- **{d['name']}** — ₹{d['price']} ({d['veg_type']}, spice {d['spice_level']}/5)" for d in top]
+                    more = f"\n…and {len(dishes) - len(top)} more safe dishes." if len(dishes) > len(top) else ""
+                    res.reply = f"Safe menu at **{disc['restaurant_name']}** ({len(dishes)} dishes):\n" + "\n".join(lines) + more
+                res.mode = "discovery-v2"
+            elif kind == "add_dish":
+                out = _run_tool_and_record(db, user, "add_to_cart", {"dish_id": disc["dish_id"], "quantity": 1}, res)
+                if out.get("blocked"):
+                    res.refused_unsafe = out.get("error_code") in ("ALLERGEN_VIOLATION", "DIET_VIOLATION", "RESTAURANT_CLOSED")
+                    res.reply = out.get("message", "Could not add this dish to your cart.")
+                else:
+                    price_note = ""
+                    added_item = next((i for i in out.get("items", []) if i.get("dish_id") == disc["dish_id"]), None)
+                    if added_item and disc.get("expected_price") and added_item["unit_price"] != disc["expected_price"]:
+                        price_note = f" (Note: live price is ₹{added_item['unit_price']}, updated from ₹{disc['expected_price']}.)"
+                    res.reply = (
+                        f"Added **{disc['dish_name']}** from **{disc['restaurant_name']}** to your cart.{price_note} "
+                        f"Cart total: **₹{out.get('total', 0)}** (delivery ₹{out.get('delivery_fee', 0)})."
+                    )
+                res.mode = "discovery-v2"
+            res.cart = serialize_cart(db, user)
+            res.latency_ms = int((time.perf_counter() - t0) * 1000)
+            if persist_messages:
+                stripped_calls = [{k: v for k, v in tc.items() if k != "result"} for tc in res.tool_calls]
+                db.add(
+                    ChatMessage(
+                        user_id=user.id,
+                        role="assistant",
+                        content=res.reply,
+                        tool_calls_json=json.dumps(stripped_calls),
+                    )
+                )
+                db.commit()
+            return res
 
     # Walk configured LLM provider chain (Groq -> Nemotron -> Gemini -> OpenAI -> deterministic fallback)
     errors: list[str] = []

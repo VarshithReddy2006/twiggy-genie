@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
-import { ShieldCheck, Sparkles, Terminal, UtensilsCrossed } from 'lucide-react'
-import { api, setStoredToken } from '../api'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Loader2, RefreshCw, ShieldCheck, Sparkles, Terminal, UtensilsCrossed, WifiOff } from 'lucide-react'
+import { ApiError, api, checkBackendHealth, setStoredToken } from '../api'
 import type { Diet, UserProfile } from '../types'
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
@@ -25,7 +25,39 @@ export default function AuthScreen({ onAuthed }: Props) {
   const [allergens, setAllergens] = useState<string[]>([])
   const [budget, setBudget] = useState(500)
   const [error, setError] = useState('')
+  const [errorKind, setErrorKind] = useState<'auth' | 'connection' | null>(null)
   const [loading, setLoading] = useState(false)
+  const [serverState, setServerState] = useState<'checking' | 'ready' | 'waking'>('checking')
+  const lastHealthReqRef = useRef(0)
+
+  const runHealthCheck = useCallback(async () => {
+    const reqId = ++lastHealthReqRef.current
+    setServerState('checking')
+    const ok = await checkBackendHealth({ maxAttempts: 3, timeoutMs: 12000 })
+    if (reqId !== lastHealthReqRef.current) return
+    setServerState(ok ? 'ready' : 'waking')
+  }, [])
+
+  useEffect(() => {
+    runHealthCheck()
+    return () => {
+      lastHealthReqRef.current += 1
+    }
+  }, [runHealthCheck])
+
+  const formatAuthError = (err: unknown, fallback: string) => {
+    if (err instanceof ApiError) {
+      if (err.kind === 'unavailable' || err.kind === 'network' || err.kind === 'timeout') {
+        setErrorKind('connection')
+        setServerState('waking')
+        return 'Backend is waking up or temporarily unreachable. Wait a few seconds and click Retry.'
+      }
+      setErrorKind('auth')
+      return err.message || fallback
+    }
+    setErrorKind('auth')
+    return err instanceof Error ? err.message : fallback
+  }
 
   const toggleAllergen = (a: string) =>
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]))
@@ -33,16 +65,18 @@ export default function AuthScreen({ onAuthed }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    setErrorKind(null)
     setLoading(true)
     try {
       const res =
         mode === 'login'
           ? await api.login(email, password)
           : await api.signup({ email, password, name: name || 'Twiggy Diner', city, diet, allergens, budget })
+      setServerState('ready')
       setStoredToken(res.token)
       onAuthed(res.user)
-    } catch (err: any) {
-      setError(err.message || 'Authentication failed')
+    } catch (err: unknown) {
+      setError(formatAuthError(err, 'Invalid email or password. Please check your credentials.'))
     } finally {
       setLoading(false)
     }
@@ -50,13 +84,15 @@ export default function AuthScreen({ onAuthed }: Props) {
 
   async function handleDemo(demoEmail: string) {
     setError('')
+    setErrorKind(null)
     setLoading(true)
     try {
       const res = await api.login(demoEmail, 'DemoPass123!')
+      setServerState('ready')
       setStoredToken(res.token)
       onAuthed(res.user)
-    } catch (err: any) {
-      setError(err.message || 'Demo login failed')
+    } catch (err: unknown) {
+      setError(formatAuthError(err, 'Demo login failed'))
     } finally {
       setLoading(false)
     }
@@ -239,9 +275,56 @@ export default function AuthScreen({ onAuthed }: Props) {
               </>
             )}
 
+            {serverState === 'checking' && (
+              <div
+                className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
+                data-testid="server-status-checking"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                <span>Connecting to server… if idle, wake-up can take ~30 seconds.</span>
+              </div>
+            )}
+
+            {serverState === 'waking' && (
+              <div
+                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900"
+                data-testid="server-status-waking"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <WifiOff className="h-3.5 w-3.5 shrink-0" />
+                  Server is waking up or unreachable right now.
+                </span>
+                <button
+                  type="button"
+                  onClick={runHealthCheck}
+                  data-testid="server-retry-btn"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  <RefreshCw className="h-3 w-3" /> Retry
+                </button>
+              </div>
+            )}
+
             {error && (
-              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-                {error}
+              <div
+                className={`p-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
+                  errorKind === 'connection'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+                data-testid="auth-error"
+                data-error-kind={errorKind || 'auth'}
+              >
+                <span>{error}</span>
+                {errorKind === 'connection' && (
+                  <button
+                    type="button"
+                    onClick={runHealthCheck}
+                    className="shrink-0 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 

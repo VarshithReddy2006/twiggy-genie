@@ -7,11 +7,13 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from backend.app.config import settings
 from backend.app.discovery.context import DiscoveryContext, build_context
 from backend.app.discovery.greeting import build_greeting
 from backend.app.discovery.images import all_image_credits, provider_attribution
 from backend.app.discovery.metadata import load_metadata
 from backend.app.discovery.recommender import BUDGET_ACTION_MAX_TOTAL, recommend, usual_suggestions
+from backend.app.discovery.restaurants import discover_restaurants
 from backend.app.discovery.taxonomy import CATEGORIES
 from backend.app.mcp.server import execute_tool_for_user
 from backend.app.models import ChatMessage, Dish, Restaurant, User
@@ -163,7 +165,50 @@ def explore_category(db: Session, user: User, category: str, dish_id: str | None
         "error_code": out.get("error_code"), "duration_ms": dur,
         "summary": f"Found {out.get('count', 0)} matching restaurants" if not out.get("blocked") else f"BLOCKED ({out.get('error_code')})",
     }
-    if ranked:
+    restaurant_results = None
+    if settings.ENABLE_RESTAURANT_DISCOVERY_V2:
+        restaurant_results = discover_restaurants(
+            db,
+            user,
+            query=display,
+            category=category,
+            mode="food",
+            sort="recommended",
+            persist=True,
+        )
+        # Keep backward-compatible `options` derived from the exact same ranked result set
+        ranked = [
+            {
+                "dish_id": it["dish_id"],
+                "dish_name": it["dish_name"],
+                "restaurant_id": it["restaurant_id"],
+                "restaurant_name": it["restaurant_name"],
+                "item_price": it["item_price"],
+                "delivery_fee": it["delivery_fee"],
+                "estimated_total": it["estimated_total"],
+                "eta_minutes": it["eta_minutes"] if it["eta_minutes"] is not None else 0,
+                "rating": it["dish_rating"],
+                "spice_level": it["spice_level"],
+                "diet": it["diet"],
+            }
+            for it in restaurant_results["results"][:5]
+        ]
+
+    if restaurant_results is not None:
+        if ranked:
+            ids_tag = ", ".join(o["dish_id"] for o in ranked)
+            reply = (
+                f"{user.city} mein aapke {user.diet} profile ke liye **{display}** ke {restaurant_results['total_matches']} options mile ({ids_tag}). {restaurant_results['top_summary']}"
+                if hinglish
+                else f"Found {restaurant_results['total_matches']} eligible {display} option{'s' if restaurant_results['total_matches'] != 1 else ''} in {user.city} ({ids_tag}). {restaurant_results['top_summary']}"
+            )
+        else:
+            reply = restaurant_results.get("empty_reason") or (
+                f"Abhi {user.city} mein {display} ka koi option aapke profile ke hisaab se available nahi hai. Kuch aur try karein?"
+                if hinglish
+                else f"I couldn't find {display} in {user.city} that fits your profile right now. Want to try something else?"
+            )
+    elif ranked:
         lines = [
             f"- **{o['dish_name']}** at {o['restaurant_name']} — ₹{o['item_price']}"
             + (f" + ₹{o['delivery_fee']} delivery = ₹{o['estimated_total']}" if o["delivery_fee"] else " (free delivery)")
@@ -190,4 +235,12 @@ def explore_category(db: Session, user: User, category: str, dish_id: str | None
     db.add(ChatMessage(user_id=user.id, role="user", content=user_text, tool_calls_json="[]"))
     db.add(ChatMessage(user_id=user.id, role="assistant", content=reply, tool_calls_json=json.dumps([trace])))
     db.commit()
-    return {"user_message": user_text, "reply": reply, "tool_calls": [trace], "options": ranked, "category": category, "display_name": display}
+    return {
+        "user_message": user_text,
+        "reply": reply,
+        "tool_calls": [trace],
+        "options": ranked,
+        "category": category,
+        "display_name": display,
+        "restaurant_results": restaurant_results,
+    }

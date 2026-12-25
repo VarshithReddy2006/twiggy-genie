@@ -180,10 +180,12 @@ def search_restaurants_service(
     veg_only: bool = False,
     jain_only: bool = False,
     max_price: int | None = None,
+    max_total_price: int | None = None,
     min_rating: float | None = None,
     max_eta_minutes: int | None = None,
     spice_level_min: int | None = None,
     spice_level_max: int | None = None,
+    sort: str | None = None,
     only_open: bool = False,
     include_sample_dishes: bool = True,
     wrap_description_for_llm: bool = False,
@@ -201,12 +203,18 @@ def search_restaurants_service(
         q = q.filter(Restaurant.is_open.is_(True))
 
     restaurants = q.order_by(Restaurant.is_open.desc(), Restaurant.rating.desc()).all()
+    # Bulk-load dishes for all matched restaurants (2 queries total, eliminates N+1)
+    dishes_by_rest: dict[str, list[Dish]] = {r.id: [] for r in restaurants}
+    if restaurants:
+        for d in db.query(Dish).filter(Dish.restaurant_id.in_([r.id for r in restaurants])).all():
+            dishes_by_rest.setdefault(d.restaurant_id, []).append(d)
+
     q_text = (query or "").strip().lower()
     user_allergens = parse_json_list(user.allergens_json)
 
     results: list[dict[str, Any]] = []
     for r in restaurants:
-        dishes = db.query(Dish).filter(Dish.restaurant_id == r.id).all()
+        dishes = dishes_by_rest.get(r.id, [])
         safe_dishes: list[Dish] = []
         for d in dishes:
             if veg_only and d.veg_type != "veg":
@@ -218,6 +226,8 @@ def search_restaurants_service(
             if find_allergen_conflicts(user_allergens, parse_json_list(d.allergens_json)):
                 continue
             if max_price is not None and d.price > max_price:
+                continue
+            if max_total_price is not None and (d.price + compute_delivery_fee(d.price)) > max_total_price:
                 continue
             if spice_level_min is not None and d.spice_level < spice_level_min:
                 continue
@@ -235,7 +245,14 @@ def search_restaurants_service(
             chosen_dishes = safe_dishes
 
         has_dish_filters = any(
-            [veg_only, jain_only, max_price is not None, spice_level_min is not None, spice_level_max is not None]
+            [
+                veg_only,
+                jain_only,
+                max_price is not None,
+                max_total_price is not None,
+                spice_level_min is not None,
+                spice_level_max is not None,
+            ]
         )
         if has_dish_filters and not chosen_dishes:
             continue
@@ -256,7 +273,10 @@ def search_restaurants_service(
                     continue
                 prep_for_eta = min(d.prep_minutes for d in chosen_dishes)
 
-        chosen_dishes.sort(key=lambda d: (-d.rating, d.price))
+        if sort == "cheapest":
+            chosen_dishes.sort(key=lambda d: (d.price + compute_delivery_fee(d.price), d.price, -d.rating))
+        else:
+            chosen_dishes.sort(key=lambda d: (-d.rating, d.price))
         sample_payload = (
             [serialize_dish(d, user) for d in chosen_dishes[:3]] if include_sample_dishes else None
         )
@@ -268,12 +288,28 @@ def search_restaurants_service(
             matching_dishes=sample_payload,
         )
         row["safe_dish_count"] = len(chosen_dishes)
+        if chosen_dishes:
+            cheapest_d = min(chosen_dishes, key=lambda d: d.price + compute_delivery_fee(d.price))
+            c_fee = compute_delivery_fee(cheapest_d.price)
+            row["min_estimated_total"] = cheapest_d.price + c_fee
+        else:
+            row["min_estimated_total"] = None
         results.append(row)
 
-    # Sort open restaurants first, exact name match boosted, then rating desc, eta asc
+    # Sort open restaurants first; honor optional sort mode while keeping backward-compatible default
     def _sort_key(item: dict[str, Any]):
+        open_rank = 0 if item["is_open"] else 1
+        if sort == "cheapest":
+            tot = item["min_estimated_total"] if item.get("min_estimated_total") is not None else 999999
+            return (open_rank, tot, item["eta_minutes"], -item["rating"], item["id"])
+        if sort == "fastest":
+            return (open_rank, item["eta_minutes"], -item["rating"], item["id"])
+        if sort == "highest_rated":
+            return (open_rank, -item["rating"], item["eta_minutes"], item["id"])
+        if sort == "nearest":
+            return (open_rank, item["distance_km"], item["eta_minutes"], -item["rating"], item["id"])
         exact_boost = 0 if (q_text and q_text in item["name"].lower()) else 1
-        return (0 if item["is_open"] else 1, exact_boost, -item["rating"], item["eta_minutes"])
+        return (open_rank, exact_boost, -item["rating"], item["eta_minutes"])
 
     results.sort(key=_sort_key)
     return results[:limit]

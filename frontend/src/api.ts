@@ -3,6 +3,7 @@ import type {
   ChatLanguage,
   DiscoveryAction,
   DiscoveryHome,
+  DiscoveryMenuPreview,
   Dish,
   ExploreResult,
   GroupOrderView,
@@ -10,6 +11,9 @@ import type {
   OrderPreview,
   OrderRecord,
   Restaurant,
+  RestaurantComparisonData,
+  RestaurantResults,
+  RestaurantSortMode,
   SuggestionsPayload,
   UserProfile,
 } from './types'
@@ -25,27 +29,151 @@ export function setStoredToken(token: string | null) {
   else localStorage.removeItem('twiggy_token')
 }
 
+export type ApiErrorKind = 'auth' | 'validation' | 'unavailable' | 'timeout' | 'network' | 'http'
+
+export class ApiError extends Error {
+  code?: string
+  detail?: unknown
+  status?: number
+  kind: ApiErrorKind
+
+  constructor(
+    message: string,
+    opts: { code?: string; detail?: unknown; status?: number; kind: ApiErrorKind },
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = opts.code
+    this.detail = opts.detail
+    this.status = opts.status
+    this.kind = opts.kind
+  }
+}
+
+const TRANSIENT_STATUSES = new Set([502, 503, 504])
+const SAFE_RETRY_METHODS = new Set(['GET', 'HEAD'])
+const DEFAULT_TIMEOUT_MS = 15000
+
+function friendlyNetworkMessage(kind: ApiErrorKind, status?: number): string {
+  if (kind === 'timeout') {
+    return 'The server is taking longer than expected (it may be waking up). Please wait a moment and retry.'
+  }
+  if (kind === 'unavailable') {
+    return `The server is temporarily unavailable${status ? ` (${status})` : ''} — it may be waking up. Please retry in a few seconds.`
+  }
+  return 'Could not reach the server right now. It may be waking up from idle sleep — please wait a moment and retry.'
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController()
+  const outerSignal = init.signal
+  const onOuterAbort = () => controller.abort()
+  if (outerSignal) {
+    if (outerSignal.aborted) controller.abort()
+    else outerSignal.addEventListener('abort', onOuterAbort, { once: true })
+  }
+  const timer = setTimeout(() => controller.abort('timeout'), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (err: any) {
+    if (outerSignal?.aborted) throw err
+    const timedOut = controller.signal.aborted
+    throw new ApiError(
+      friendlyNetworkMessage(timedOut ? 'timeout' : 'network'),
+      { kind: timedOut ? 'timeout' : 'network' },
+    )
+  } finally {
+    clearTimeout(timer)
+    if (outerSignal) outerSignal.removeEventListener('abort', onOuterAbort)
+  }
+}
+
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken()
+  const method = (options.method || 'GET').toUpperCase()
+  const canRetry = SAFE_RETRY_METHODS.has(method)
+  const maxAttempts = canRetry ? 3 : 1
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   }
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const detail = data?.detail
-    const msg =
-      typeof detail === 'string'
-        ? detail
-        : detail?.message || data?.message || `Request failed (${res.status})`
-    const err = new Error(msg) as Error & { code?: string; detail?: unknown }
-    err.code = detail?.error_code
-    err.detail = detail
-    throw err
+
+  let lastErr: unknown = null
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchWithTimeout(`${API_BASE}${path}`, { ...options, headers })
+      if (TRANSIENT_STATUSES.has(res.status)) {
+        const err = new ApiError(friendlyNetworkMessage('unavailable', res.status), {
+          status: res.status,
+          kind: 'unavailable',
+        })
+        if (attempt < maxAttempts) {
+          await sleep(400 * Math.pow(2, attempt - 1))
+          continue
+        }
+        throw err
+      }
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const detail = data?.detail
+        const msg =
+          typeof detail === 'string'
+            ? detail
+            : detail?.message || data?.message || `Request failed (${res.status})`
+        const kind: ApiErrorKind =
+          res.status === 401 || res.status === 403
+            ? 'auth'
+            : res.status === 400 || res.status === 422
+              ? 'validation'
+              : 'http'
+        throw new ApiError(msg, {
+          code: detail?.error_code,
+          detail,
+          status: res.status,
+          kind,
+        })
+      }
+      return data as T
+    } catch (err: any) {
+      lastErr = err
+      if (err?.name === 'AbortError') throw err
+      const retryable = err instanceof ApiError && (err.kind === 'unavailable' || err.kind === 'network' || err.kind === 'timeout')
+      if (canRetry && retryable && attempt < maxAttempts) {
+        await sleep(400 * Math.pow(2, attempt - 1))
+        continue
+      }
+      throw err
+    }
   }
-  return data as T
+  throw lastErr instanceof Error ? lastErr : new ApiError(friendlyNetworkMessage('network'), { kind: 'network' })
+}
+
+/** Lightweight single health check for cold-start detection (bounded retry, no continuous polling). */
+export async function checkBackendHealth(opts: { maxAttempts?: number; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<boolean> {
+  const maxAttempts = opts.maxAttempts ?? 3
+  const timeoutMs = opts.timeoutMs ?? 12000
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE}/health`,
+        { method: 'GET', cache: 'no-store', signal: opts.signal },
+        timeoutMs,
+      )
+      if (res.ok) return true
+      if (!TRANSIENT_STATUSES.has(res.status)) return false
+    } catch (err: any) {
+      if (opts.signal?.aborted || err?.name === 'AbortError') return false
+    }
+    if (attempt < maxAttempts) {
+      await sleep(750 * Math.pow(2, attempt - 1))
+    }
+  }
+  return false
 }
 
 export const api = {
@@ -90,6 +218,66 @@ export const api = {
     }),
 
   discoveryCredits: () => apiFetch<ImageCreditsResponse>('/api/discovery/credits'),
+
+  searchRestaurantsV2: (
+    payload: {
+      query?: string
+      category?: string
+      mode?: 'food' | 'restaurant'
+      sort?: RestaurantSortMode
+      min_rating?: number | null
+      max_total_price?: number | null
+      max_eta_minutes?: number | null
+      veg_only?: boolean
+      jain_only?: boolean
+      lat?: number | null
+      lng?: number | null
+      location_approved?: boolean
+    },
+    signal?: AbortSignal,
+  ) =>
+    apiFetch<RestaurantResults>('/api/discovery/restaurants', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    }),
+
+  updateResultSet: (
+    resultSetId: string,
+    payload: {
+      sort?: RestaurantSortMode
+      min_rating?: number | null
+      max_total_price?: number | null
+      max_eta_minutes?: number | null
+      veg_only?: boolean
+      jain_only?: boolean
+      clear_filters?: boolean
+      lat?: number | null
+      lng?: number | null
+      location_approved?: boolean
+    },
+    signal?: AbortSignal,
+  ) =>
+    apiFetch<RestaurantResults>(`/api/discovery/results/${encodeURIComponent(resultSetId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+      signal,
+    }),
+
+  compareRestaurants: (
+    payload: { result_set_id?: string | null; indices?: number[]; restaurant_ids?: string[] },
+    signal?: AbortSignal,
+  ) =>
+    apiFetch<RestaurantComparisonData>('/api/discovery/compare', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      signal,
+    }),
+
+  discoveryMenu: (restaurantId: string, signal?: AbortSignal) =>
+    apiFetch<DiscoveryMenuPreview>(`/api/discovery/restaurants/${encodeURIComponent(restaurantId)}/menu`, {
+      signal,
+    }),
 
   history: () =>
     apiFetch<{ messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; tool_calls: any[] }> }>(

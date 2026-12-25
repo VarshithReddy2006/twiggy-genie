@@ -201,3 +201,22 @@ class GroupOrderItem(Base):
 
     group: Mapped["GroupOrder"] = relationship(back_populates="items")
     dish: Mapped["Dish"] = relationship()
+
+
+class DiscoveryResultSet(Base):
+    """Module 02: bounded conversational memory for displayed restaurant discovery results."""
+
+    __tablename__ = "discovery_result_sets"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    conversation_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default", index=True)
+    query: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mode: Mapped[str] = mapped_column(String(24), nullable=False, default="food")  # food | restaurant
+    sort: Mapped[str] = mapped_column(String(24), nullable=False, default="recommended")
+    filters_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    items_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    location_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

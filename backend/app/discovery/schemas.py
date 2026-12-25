@@ -160,3 +160,146 @@ class ExploreOut(BaseModel):
     options: list[ExploreOption]
     category: str
     display_name: str
+    restaurant_results: "RestaurantResultsOut | None" = None
+
+
+# ---- Module 02: Intelligent Restaurant Discovery, Ranking & Comparison ----
+
+
+class RestaurantAlternativeOut(BaseModel):
+    dish_id: str
+    dish_name: str
+    item_price: int
+    delivery_fee: int
+    estimated_total: int
+    eta_minutes: int | None = None
+    diet: str
+    spice_level: int
+    rating: float
+
+
+class RestaurantResultItemOut(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    restaurant_rating: float
+    cuisine: str
+    city: str
+    is_open: bool
+    open_hours: str
+    distance_km: float | None = None
+    distance_is_approximate: bool = True
+    eta_minutes: int | None = None
+    dish_id: str
+    dish_name: str
+    dish_rating: float
+    spice_level: int
+    prep_minutes: int
+    food_category: str
+    image_category: str
+    image_url: str | None = None
+    image_alt: str
+    image_type: str = "placeholder"
+    image_icon: str | None = None
+    item_price: int
+    delivery_fee: int
+    estimated_total: int
+    cart_aware_delivery_fee: int
+    cart_aware_total: int
+    same_restaurant_as_cart: bool = False
+    cart_conflict: bool = False
+    cart_conflict_restaurant_name: str | None = None
+    diet: str
+    jain_friendly: bool = False
+    match_type: str = "exact"
+    badges: list[str] = Field(default_factory=list)
+    recommendation_reason: str = ""
+    reasons: list[str] = Field(default_factory=list)
+    score: float = 0.0
+    score_components: dict[str, float] = Field(default_factory=dict)
+    previously_ordered: bool = False
+    matching_alternatives: list[RestaurantAlternativeOut] = Field(default_factory=list)
+
+
+class RestaurantResultsOut(BaseModel):
+    type: Literal["restaurant_results", "restaurant_empty_state"] = "restaurant_results"
+    result_set_id: str
+    query: str
+    category: str | None = None
+    mode: Literal["food", "restaurant"] = "food"
+    sort: Literal["recommended", "cheapest", "fastest", "highest_rated", "nearest"] = "recommended"
+    filters: dict = Field(default_factory=dict)
+    total_matches: int = 0
+    returned_count: int = 0
+    location_precision: str = "city"
+    distance_is_approximate: bool = True
+    location_label: str = ""
+    sort_notice: str | None = None
+    top_summary: str = ""
+    empty_reason: str | None = None
+    safe_alternative_hint: str | None = None
+    results: list[RestaurantResultItemOut] = Field(default_factory=list)
+    stats: dict = Field(default_factory=dict)
+    generated_ms: float = 0.0
+
+
+class RestaurantSearchRequest(BaseModel):
+    query: str | None = Field(default=None, max_length=160)
+    category: str | None = Field(default=None, max_length=60)
+    mode: Literal["food", "restaurant"] = "food"
+    city: str | None = Field(default=None, max_length=80)
+    cuisine: str | None = Field(default=None, max_length=80)
+    veg_only: bool = False
+    jain_only: bool = False
+    min_rating: float | None = Field(default=None, ge=0.0, le=5.0)
+    max_dish_price: int | None = Field(default=None, ge=1, le=100000)
+    max_total_price: int | None = Field(default=None, ge=1, le=100000)
+    max_eta_minutes: int | None = Field(default=None, ge=1, le=300)
+    spice_level_min: int | None = Field(default=None, ge=0, le=5)
+    spice_level_max: int | None = Field(default=None, ge=0, le=5)
+    excluded_restaurant_ids: list[str] = Field(default_factory=list)
+    sort: Literal["recommended", "cheapest", "fastest", "highest_rated", "nearest"] = "recommended"
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    location_approved: bool = False
+    conversation_id: str = Field(default="default", max_length=64)
+    limit: int = Field(default=20, ge=1, le=50)
+
+
+class ResultSetUpdateRequest(BaseModel):
+    sort: Literal["recommended", "cheapest", "fastest", "highest_rated", "nearest"] | None = None
+    min_rating: float | None = Field(default=None, ge=0.0, le=5.0)
+    max_total_price: int | None = Field(default=None, ge=1, le=100000)
+    max_eta_minutes: int | None = Field(default=None, ge=1, le=300)
+    veg_only: bool | None = None
+    jain_only: bool | None = None
+    excluded_restaurant_ids: list[str] | None = None
+    clear_filters: bool = False
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    lng: float | None = Field(default=None, ge=-180.0, le=180.0)
+    location_approved: bool = False
+
+
+class CompareRequest(BaseModel):
+    result_set_id: str | None = Field(default=None, max_length=48)
+    indices: list[int] | None = Field(default=None, max_length=3)
+    restaurant_ids: list[str] | None = Field(default=None, max_length=3)
+    conversation_id: str = Field(default="default", max_length=64)
+
+
+class CompareWinnerOut(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    value: str
+
+
+class CompareOut(BaseModel):
+    type: Literal["restaurant_comparison"] = "restaurant_comparison"
+    result_set_id: str | None = None
+    query: str = ""
+    items: list[dict] = Field(default_factory=list)
+    winners: dict[str, CompareWinnerOut] = Field(default_factory=dict)
+    diffs: dict = Field(default_factory=dict)
+    distance_is_approximate: bool = True
+    warnings: list[str] = Field(default_factory=list)
+    summary: str = ""
+

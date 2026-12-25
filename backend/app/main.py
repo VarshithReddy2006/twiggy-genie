@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.config import settings
+from backend.app.config import DEV_JWT_SECRET, settings
 from backend.app.database import SessionLocal, init_db
 from backend.app.mcp.server import MCPBearerAuthMiddleware, create_mcp_server
 from backend.app.models import Restaurant
@@ -27,6 +27,15 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        is_prod = bool(os.getenv("RENDER")) or os.getenv("ENV", "").strip().lower() in ("prod", "production")
+        if is_prod and (
+            not settings.JWT_SECRET
+            or settings.JWT_SECRET == DEV_JWT_SECRET
+            or len(settings.JWT_SECRET.strip()) < 16
+        ):
+            raise RuntimeError(
+                "Insecure JWT_SECRET configured in production. Set a strong unique JWT_SECRET environment variable."
+            )
         if os.getenv("RENDER") and settings.DATABASE_URL.startswith("sqlite"):
             logging.getLogger("twiggy").warning(
                 "Running with ephemeral SQLite on Render! Set DATABASE_URL to a PostgreSQL URL (e.g. Neon) for persistence."

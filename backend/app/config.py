@@ -17,11 +17,14 @@ def _normalize_database_url(url: str) -> str:
     return url
 
 
+DEV_JWT_SECRET = "dev-only-twiggy-genie-secret-change-in-prod-2026"
+
+
 class Settings:
     DATABASE_URL: str = _normalize_database_url(
         os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'twiggy.db'}")
     )
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "dev-only-twiggy-genie-secret-change-in-prod-2026")
+    JWT_SECRET: str = os.getenv("JWT_SECRET", DEV_JWT_SECRET)
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     JWT_EXPIRE_HOURS: int = int(os.getenv("JWT_EXPIRE_HOURS", "72"))
 
@@ -51,6 +54,8 @@ class Settings:
     CONFIRMATION_TTL_MINUTES: int = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
     # Module 01: personalised visual discovery screen (set to false to restore the previous welcome screen)
     ENABLE_PERSONALIZED_DISCOVERY: bool = os.getenv("ENABLE_PERSONALIZED_DISCOVERY", "true").strip().lower() in ("1", "true", "yes", "on")
+    # Module 02: intelligent restaurant discovery, ranking & comparison (set to false to restore Module 01 explore view)
+    ENABLE_RESTAURANT_DISCOVERY_V2: bool = os.getenv("ENABLE_RESTAURANT_DISCOVERY_V2", "true").strip().lower() in ("1", "true", "yes", "on")
     HIGH_VALUE_THRESHOLD: int = 2000
     FREE_DELIVERY_THRESHOLD: int = 499
     DELIVERY_FEE: int = 35

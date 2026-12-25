@@ -1,0 +1,131 @@
+{
+  "checks": [
+    {
+      "check": "personalized_greeting_has_name",
+      "pass": true,
+      "detail": "Good afternoon, Varshith!"
+    },
+    {
+      "check": "context_shows_city_and_time",
+      "pass": true,
+      "detail": "Hyderabad 13:42 · Lunch ⛅ 27°C · Partly Cloudy"
+    },
+    {
+      "check": "suggestions_count_4_to_5",
+      "pass": true,
+      "detail": "count=5"
+    },
+    {
+      "check": "real_food_photos_loaded",
+      "pass": true,
+      "detail": "[\"/food/paneer-biryani.webp(760x570)\",\"/food/lemon-rice.webp(760x570)\",\"/food/millet-khichdi.webp(760x570)\",\"/food/veg-thali-coastal.webp(760x570)\",\"/food/quinoa-salad.webp(760x570)\"]"
+    },
+    {
+      "check": "price_and_eta_rendered",
+      "pass": true,
+      "detail": "₹343 | ~25 min | ₹378 incl. ₹35 delivery"
+    },
+    {
+      "check": "no_overflow_1366px",
+      "pass": true,
+      "detail": "{\"vw\":1366,\"docOverflow\":false,\"sendRight\":872,\"mainRight\":976}"
+    },
+    {
+      "check": "no_overflow_1920px",
+      "pass": true,
+      "detail": "{\"vw\":1920,\"docOverflow\":false,\"sendRight\":1149,\"mainRight\":1530}"
+    },
+    {
+      "check": "no_overflow_768px",
+      "pass": true,
+      "detail": "{\"vw\":768,\"docOverflow\":false,\"sendRight\":736,\"mainRight\":768}"
+    },
+    {
+      "check": "no_overflow_390px",
+      "pass": true,
+      "detail": "{\"vw\":390,\"docOverflow\":false,\"sendRight\":378,\"mainRight\":390}"
+    },
+    {
+      "check": "image_credits_modal_shows_licenses",
+      "pass": true,
+      "detail": "len=8793"
+    },
+    {
+      "check": "image_credits_modal_closes_on_escape",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "quick_actions_no_usual_when_new",
+      "pass": true,
+      "detail": "Something | spicy | Under | ₹150 | Something | quick | Surprise | me | Explore | more"
+    },
+    {
+      "check": "quick_action_spicy",
+      "pass": true,
+      "detail": "cards=2 empty=0"
+    },
+    {
+      "check": "quick_action_budget_150",
+      "pass": true,
+      "detail": "cards=0 empty=1"
+    },
+    {
+      "check": "quick_action_quick",
+      "pass": true,
+      "detail": "cards=5"
+    },
+    {
+      "check": "quick_action_surprise_single_pick",
+      "pass": true,
+      "detail": "cards=1"
+    },
+    {
+      "check": "quick_action_explore_more",
+      "pass": true,
+      "detail": "cards=5"
+    },
+    {
+      "check": "explore_card_renders_options",
+      "pass": true,
+      "detail": "cart=Cart (0)"
+    },
+    {
+      "check": "explore_does_not_auto_add_cart",
+      "pass": true,
+      "detail": "Cart (0)"
+    },
+    {
+      "check": "explore_has_tool_trace",
+      "pass": true,
+      "detail": "traceMatches=1"
+    },
+    {
+      "check": "discover_toggle_preserves_chat",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "explore_explicit_add_updates_cart",
+      "pass": true,
+      "detail": "Cart (1)"
+    },
+    {
+      "check": "broken_image_falls_back_to_placeholder",
+      "pass": true,
+      "detail": "data-image-type=placeholder"
+    },
+    {
+      "check": "no_console_errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_unexpected_failed_requests",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": []
+}

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.agent.genie import get_time_of_day_suggestions, run_genie_turn
 from backend.app.database import get_db
+from backend.app.discovery.restaurants import clear_user_result_sets
 from backend.app.models import ChatMessage, User
 from backend.app.schemas import ChatRequest
 from backend.app.security import get_current_user
@@ -50,6 +51,7 @@ def chat_history(current_user: User = Depends(get_current_user), db: Session = D
 @chat_router.delete("/chat/history")
 def clear_chat_history(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     db.query(ChatMessage).filter(ChatMessage.user_id == current_user.id).delete()
+    clear_user_result_sets(db, current_user)
     db.commit()
     return {"cleared": True}
 
@@ -110,6 +112,14 @@ async def chat_stream(
 
         if result.cart is not None:
             yield f"event: cart_update\ndata: {json.dumps(result.cart)}\n\n"
+        if result.restaurant_results is not None:
+            yield f"event: restaurant_results\ndata: {json.dumps(result.restaurant_results)}\n\n"
+        if result.restaurant_results_updated is not None:
+            yield f"event: restaurant_results_updated\ndata: {json.dumps(result.restaurant_results_updated)}\n\n"
+        if result.restaurant_comparison is not None:
+            yield f"event: restaurant_comparison\ndata: {json.dumps(result.restaurant_comparison)}\n\n"
+        if result.restaurant_empty_state is not None:
+            yield f"event: restaurant_empty_state\ndata: {json.dumps(result.restaurant_empty_state)}\n\n"
         if result.preview is not None:
             yield f"event: preview\ndata: {json.dumps(result.preview)}\n\n"
         if result.order_placed is not None:

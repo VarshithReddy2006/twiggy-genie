@@ -1,0 +1,70 @@
+{
+  "failures": 0,
+  "results": [
+    {
+      "label": "Discovery welcome renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Food card opens structured restaurant results",
+      "pass": true,
+      "detail": "4 shown (435ms)"
+    },
+    {
+      "label": "Sort cheapest updates active tab",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Comparison card renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Inline safe menu preview renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "No horizontal overflow at 390px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "No horizontal overflow at 768px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "No horizontal overflow at 1366px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "No horizontal overflow at 1920px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Zero broken images",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Conversational compare emits comparison card",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Zero console errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Zero failed requests",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

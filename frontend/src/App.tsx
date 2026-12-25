@@ -34,6 +34,8 @@ import ToolTraceCard from './components/ToolTraceCard'
 import VoiceButton from './components/VoiceButton'
 import DiscoveryWelcome from './components/discovery/DiscoveryWelcome'
 import ExploreOptionsCard from './components/discovery/ExploreOptionsCard'
+import RestaurantComparison from './components/discovery/RestaurantComparison'
+import RestaurantResults from './components/discovery/RestaurantResults'
 import type {
   CartState,
   ChatLanguage,
@@ -43,6 +45,7 @@ import type {
   GroupOrderView,
   OrderPreview,
   OrderRecord,
+  RestaurantResultItem,
   SuggestionsPayload,
   UserProfile,
 } from './types'
@@ -239,6 +242,14 @@ function GenieWorkspace() {
             )
           } else if (ev === 'cart_update') {
             setCart(data)
+          } else if (ev === 'restaurant_results' || ev === 'restaurant_results_updated' || ev === 'restaurant_empty_state') {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstId ? { ...m, restaurantResults: data } : m)),
+            )
+          } else if (ev === 'restaurant_comparison') {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstId ? { ...m, restaurantComparison: data } : m)),
+            )
           } else if (ev === 'preview') {
             setMessages((prev) => prev.map((m) => (m.id === asstId ? { ...m, preview: data } : m)))
           } else if (ev === 'order_placed') {
@@ -291,7 +302,15 @@ function GenieWorkspace() {
           m.id === userId
             ? { ...m, content: res.user_message }
             : m.id === asstId
-              ? { ...m, content: res.reply, toolCalls: res.tool_calls, exploreOptions: res.options, streaming: false, mode: 'discovery' }
+              ? {
+                  ...m,
+                  content: res.reply,
+                  toolCalls: res.tool_calls,
+                  exploreOptions: res.restaurant_results ? null : res.options,
+                  restaurantResults: res.restaurant_results || null,
+                  streaming: false,
+                  mode: res.restaurant_results ? 'discovery-v2' : 'discovery',
+                }
               : m,
         ),
       )
@@ -314,6 +333,17 @@ function GenieWorkspace() {
       setCart(updated)
       setActiveTab('cart')
       showToast(`Added ${opt.dish_name} to your cart. Nothing is ordered until you confirm a preview.`)
+    } catch (err: any) {
+      showToast(err.message || 'Could not add to cart')
+    }
+  }
+
+  async function handleAddRestaurantDish(dishId: string, dishName: string, _restaurantName: string) {
+    try {
+      const updated = await api.addCartItem(dishId, 1) // existing guarded cart path
+      setCart(updated)
+      setActiveTab('cart')
+      showToast(`Added ${dishName} to your cart. Nothing is ordered until you confirm a preview.`)
     } catch (err: any) {
       showToast(err.message || 'Could not add to cart')
     }
@@ -665,8 +695,22 @@ function GenieWorkspace() {
                           </button>
                         </div>
                       )}
-                      {m.exploreOptions && m.exploreOptions.length > 0 && (
+                      {m.restaurantResults ? (
+                        <RestaurantResults
+                          initial={m.restaurantResults}
+                          onAdd={handleAddRestaurantDish}
+                          busy={sending}
+                          onNotify={showToast}
+                        />
+                      ) : m.exploreOptions && m.exploreOptions.length > 0 ? (
                         <ExploreOptionsCard options={m.exploreOptions} onAdd={handleAddOption} disabled={sending} />
+                      ) : null}
+                      {m.restaurantComparison && (
+                        <RestaurantComparison
+                          data={m.restaurantComparison}
+                          onAdd={(it: RestaurantResultItem) => handleAddRestaurantDish(it.dish_id, it.dish_name, it.restaurant_name)}
+                          disabled={sending}
+                        />
                       )}
                       {m.preview && (
                         <OrderPreviewCard
