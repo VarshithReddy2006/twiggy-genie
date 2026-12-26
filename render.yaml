@@ -3,6 +3,8 @@ services:
     name: twiggy-genie-api
     runtime: docker
     plan: free
+    branch: main
+    autoDeployTrigger: commit
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
