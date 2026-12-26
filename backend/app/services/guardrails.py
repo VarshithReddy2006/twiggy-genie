@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
-from backend.app.config import settings
+from backend.app.config import CITY_DEFAULTS, settings
 from backend.app.models import Dish, OrderConfirmation, Restaurant, User
 
 
@@ -196,6 +197,88 @@ def validate_add_to_cart(db: Session, user: User, restaurant: Restaurant, dish: 
             f"Blocked '{dish.name}' ({dish.id}): contains your allergen(s): {', '.join(conflicts)}.",
             details={"dish_id": dish.id, "blocked_allergens": conflicts},
             alternatives=suggest_safe_alternatives(db, user, restaurant, dish.id),
+        )
+
+
+_CITY_ALIASES: dict[str, str] = {
+    "bengaluru": "Bengaluru",
+    "bangalore": "Bengaluru",
+    "mumbai": "Mumbai",
+    "bombay": "Mumbai",
+    "delhi": "Delhi",
+    "new delhi": "Delhi",
+    "hyderabad": "Hyderabad",
+    "chennai": "Chennai",
+    "madras": "Chennai",
+    "pune": "Pune",
+}
+
+
+def canonical_city(city: str | None) -> str:
+    raw = (city or "").strip()
+    if not raw:
+        return ""
+    return _CITY_ALIASES.get(raw.lower(), raw)
+
+
+def detect_cities_in_address(address: str | None) -> list[str]:
+    """Return canonical catalogue cities explicitly referenced in a delivery address string."""
+    text = (address or "").lower()
+    if not text:
+        return []
+    found: list[str] = []
+    # Match multi-word aliases before single-word aliases (e.g. "new delhi" before "delhi").
+    for alias in sorted(_CITY_ALIASES.keys(), key=len, reverse=True):
+        if re.search(rf"\b{re.escape(alias)}\b", text):
+            canon = _CITY_ALIASES[alias]
+            if canon not in found:
+                found.append(canon)
+    return found
+
+
+def validate_address_city_consistency(city: str | None, address: str | None) -> None:
+    """Reject addresses that explicitly mention a different supported city than the selected city."""
+    target = canonical_city(city)
+    if not target or target not in CITY_DEFAULTS:
+        return
+    mentioned = detect_cities_in_address(address)
+    conflicting = [c for c in mentioned if c.lower() != target.lower()]
+    if conflicting and target not in mentioned:
+        raise GuardrailViolation(
+            "DELIVERY_ADDRESS_CITY_MISMATCH",
+            f"Your delivery address mentions {', '.join(conflicting)}, which does not match your selected city ({target}). "
+            "Please update your delivery address or city before continuing.",
+            status_code=409,
+            details={"selected_city": target, "address_cities": conflicting, "address": (address or "").strip()},
+        )
+
+
+def validate_delivery_location(
+    user: User,
+    restaurant: Restaurant,
+    *,
+    expected_address: str | None = None,
+) -> None:
+    """Validate selected city, restaurant city, address city, and unchanged preview address in code."""
+    user_city = canonical_city(user.city)
+    rest_city = canonical_city(restaurant.city)
+    if user_city and rest_city and user_city.lower() != rest_city.lower():
+        raise GuardrailViolation(
+            "CITY_MISMATCH",
+            f"'{restaurant.name}' delivers in {rest_city}, which does not match your selected city ({user_city}). "
+            f"Switch your city to {rest_city} (with a matching address) or pick a restaurant in {user_city}.",
+            status_code=409,
+            details={"user_city": user_city, "restaurant_city": rest_city, "restaurant_id": restaurant.id},
+        )
+
+    validate_address_city_consistency(rest_city or user_city, user.address)
+
+    if expected_address is not None and (user.address or "").strip() != expected_address.strip():
+        raise GuardrailViolation(
+            "ADDRESS_MODIFIED_AFTER_PREVIEW",
+            "Your delivery address changed after this order preview was generated. Please review a fresh order preview before placing the order.",
+            status_code=409,
+            details={"preview_address": expected_address.strip(), "current_address": (user.address or "").strip()},
         )
 
 

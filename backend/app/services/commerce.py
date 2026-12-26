@@ -19,6 +19,7 @@ from backend.app.services.guardrails import (
     is_diet_compatible,
     parse_json_list,
     validate_add_to_cart,
+    validate_delivery_location,
     verify_confirmation_for_order,
 )
 from backend.app.services.sanitizer import wrap_untrusted
@@ -544,6 +545,7 @@ def preview_order_service(db: Session, user: User) -> dict[str, Any]:
         if not restaurant:
             raise GuardrailViolation("RESTAURANT_NOT_FOUND", "Restaurant no longer exists.", status_code=404)
         validate_add_to_cart(db, user, restaurant, dish)
+        validate_delivery_location(user, restaurant)
         pairs.append((dish.id, ci.quantity))
 
     view = serialize_cart(db, user, cart)
@@ -690,12 +692,30 @@ def place_order_service(
         if not restaurant:
             raise GuardrailViolation("RESTAURANT_NOT_FOUND", "Restaurant missing.", status_code=404)
         validate_add_to_cart(db, user, restaurant, dish)
+        validate_delivery_location(user, restaurant, expected_address=confirmation.delivery_address)
 
     restaurant = db.get(Restaurant, confirmation.restaurant_id)
     now = datetime.now(timezone.utc)
     order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
 
-    confirmation.used_at = now
+    # Atomic compare-and-set claim prevents concurrent duplicate orders with the same confirmation_id.
+    claimed = (
+        db.query(OrderConfirmation)
+        .filter(
+            OrderConfirmation.id == confirmation.id,
+            OrderConfirmation.user_id == user.id,
+            OrderConfirmation.used_at.is_(None),
+        )
+        .update({OrderConfirmation.used_at: now}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        raise GuardrailViolation(
+            "CONFIRMATION_ALREADY_USED",
+            "This confirmation_id has already been used. Call preview_order again.",
+            status_code=409,
+        )
+
     order = Order(
         id=order_id,
         user_id=user.id,

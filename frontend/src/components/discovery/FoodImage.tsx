@@ -8,7 +8,7 @@ const ALLOWED_HOSTS = ((import.meta.env.VITE_IMAGE_HOSTS as string | undefined) 
   .map((h) => h.trim().toLowerCase())
   .filter(Boolean)
 
-const LOCAL_FOOD_RE = /^\/food\/[a-z0-9][a-z0-9_-]*\.(?:webp|jpg|jpeg|png)$/
+const LOCAL_FOOD_RE = /^\/food\/(?:(?:cards|thumbs)\/)?[a-z0-9][a-z0-9_-]*\.(?:webp|jpg|jpeg|png)$/
 
 export function isLocalFoodUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && LOCAL_FOOD_RE.test(url)
@@ -103,7 +103,7 @@ export default function FoodImage({ image, name, diet, sizes = '(max-width: 640p
             referrerPolicy={isLocalFoodUrl(image.image_url) ? undefined : 'no-referrer'}
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
-            className={`absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04] ${
+            className={`absolute inset-0 h-full w-full object-cover transition duration-200 group-hover:scale-[1.02] ${
               loaded ? 'opacity-100' : 'opacity-0'
             }`}
           />

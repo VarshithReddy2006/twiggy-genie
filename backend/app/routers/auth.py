@@ -24,6 +24,7 @@ from backend.app.security import (
     hash_password,
     verify_password,
 )
+from backend.app.services.guardrails import GuardrailViolation, validate_address_city_consistency
 
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 eval_router = APIRouter(prefix="/api/eval", tags=["eval"])
@@ -35,12 +36,17 @@ def signup(req: SignupRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
     city, default_lat, default_lng, default_addr = resolve_city(req.city)
+    addr = req.address.strip() if req.address else default_addr
+    try:
+        validate_address_city_consistency(city, addr)
+    except GuardrailViolation as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.to_dict()) from exc
     user = User(
         email=req.email,
         password_hash=hash_password(req.password),
         name=req.name.strip() or "Twiggy User",
         city=city,
-        address=req.address.strip() if req.address else default_addr,
+        address=addr,
         lat=req.lat if req.lat is not None else default_lat,
         lng=req.lng if req.lng is not None else default_lng,
         diet=req.diet,
@@ -88,6 +94,10 @@ def update_me(
             current_user.address = default_addr
     if req.address is not None:
         current_user.address = req.address.strip() or current_user.address
+    try:
+        validate_address_city_consistency(current_user.city, current_user.address)
+    except GuardrailViolation as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.to_dict()) from exc
     if req.lat is not None:
         current_user.lat = req.lat
     if req.lng is not None:

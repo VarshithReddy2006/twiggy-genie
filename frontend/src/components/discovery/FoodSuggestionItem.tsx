@@ -1,6 +1,7 @@
 import React from 'react'
 import { Clock } from 'lucide-react'
 import FoodImage from './FoodImage'
+import { upgradeToCardAsset } from '../../utils/foodImageMap'
 import type { DiscoverySuggestion } from '../../types'
 
 const DIET_STYLE: Record<DiscoverySuggestion['diet'], { label: string; dot: string; ring: string }> = {
@@ -12,7 +13,7 @@ const DIET_STYLE: Record<DiscoverySuggestion['diet'], { label: string; dot: stri
 export function DietMark({ diet, jain }: { diet: DiscoverySuggestion['diet']; jain?: boolean }) {
   const s = DIET_STYLE[diet]
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#657169] whitespace-nowrap">
       <span className={`inline-flex h-3 w-3 items-center justify-center rounded-[3px] border ${s.ring}`} aria-hidden="true">
         <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
       </span>
@@ -29,49 +30,52 @@ interface Props {
 }
 
 export default function FoodSuggestionItem({ item, onSelect, disabled }: Props) {
+  const cardImage = {
+    ...item.image,
+    image_url: upgradeToCardAsset(item.image.image_url),
+  }
   return (
     <li className="w-[68vw] max-w-[240px] shrink-0 snap-start sm:w-[210px] lg:w-auto lg:max-w-none">
       <button
         type="button"
         disabled={disabled}
         onClick={() => onSelect(item)}
-        className="group block w-full text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:opacity-60"
-        aria-label={`${item.display_name}, ₹${item.item_price} at ${item.restaurant_name}, about ${item.eta_minutes} minutes. Show options.`}
+        className="group block w-full text-left rounded-2xl border border-[#E6E7E0] bg-white p-2.5 shadow-[0_6px_18px_-14px_rgba(23,43,35,0.14)] hover:border-[#103B30]/35 hover:shadow-[0_10px_24px_-16px_rgba(16,59,48,0.2)] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C84608] focus-visible:ring-offset-2 disabled:opacity-60"
+        aria-label={`${item.display_name}, ₹${item.estimated_total} total at ${item.restaurant_name}, about ${item.eta_minutes} minutes. Show options.`}
         data-testid="food-suggestion"
         data-dish-id={item.dish_id}
       >
-        <FoodImage image={item.image} name={item.display_name} diet={item.diet} />
+        <FoodImage image={cardImage} name={item.display_name} diet={item.diet} className="rounded-xl" />
         <div className="px-0.5 pt-2.5">
           <div className="flex items-start justify-between gap-2 lg:min-h-[2.625rem]">
-            <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 group-hover:text-orange-700 transition-colors">
+            <h3 className="line-clamp-2 text-[14.5px] font-bold leading-snug text-[#172B23] group-hover:text-[#103B30] transition-colors">
               {item.display_name}
             </h3>
-            <span className="shrink-0 text-[15px] font-bold tabular-nums text-slate-900" data-testid="suggestion-price">
-              ₹{item.item_price}
+            <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-[#172B23]" data-testid="suggestion-price">
+              ₹{item.estimated_total}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1" data-testid="suggestion-eta">
-              <Clock className="h-3 w-3" />
+          <p className="mt-0.5 truncate text-xs text-[#657169]" title={item.restaurant_name}>
+            {item.restaurant_name}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#657169]">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid="suggestion-eta">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
               {item.eta_is_approximate ? '~' : ''}
               {item.eta_minutes} min
             </span>
             <span aria-hidden="true">·</span>
-            <DietMark diet={item.diet} jain={item.jain_friendly} />
+            <span className="whitespace-nowrap">
+              <DietMark diet={item.diet} jain={item.jain_friendly} />
+            </span>
           </div>
-          <p className="mt-1 truncate text-xs text-slate-500" title={item.restaurant_name}>
-            {item.restaurant_name}
-          </p>
-          <p className="text-[11px] tabular-nums text-slate-500" data-testid="suggestion-total">
+          <p className="mt-1 text-[11px] tabular-nums text-[#657169]" data-testid="suggestion-total">
             {item.delivery_fee > 0
-              ? `₹${item.estimated_total} incl. ₹${item.delivery_fee} delivery`
-              : `₹${item.estimated_total} · free delivery`}
+              ? `₹${item.item_price} + ₹${item.delivery_fee} delivery`
+              : `₹${item.item_price} · free delivery`}
           </p>
-          <p className="mt-1.5 text-xs font-medium text-orange-700">{item.reason}</p>
-          {item.restaurant_count > 1 && (
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              {item.restaurant_count} restaurants · from ₹{item.starting_price}
-            </p>
+          {item.reason && (
+            <p className="mt-1.5 text-[11.5px] font-medium text-[#C84608]">{item.reason}</p>
           )}
         </div>
       </button>
