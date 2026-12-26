@@ -1,0 +1,47 @@
+/* Scoped lightweight styles for /login and /signup — keeps auth routes fast (no landing CSS/GSAP) */
+.tg-auth-shell {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #FFF9EF;
+  color: #171B17;
+}
+
+.tg-auth-display {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.tg-auth-italic {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+}
+
+@keyframes tg-auth-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tg-auth-enter {
+  animation: tg-auth-fade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tg-auth-visual-enter {
+  animation: tg-auth-fade 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-auth-enter,
+  .tg-auth-visual-enter {
+    animation: none !important;
+  }
+  .tg-auth-shell *,
+  .tg-auth-shell *::before,
+  .tg-auth-shell *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,243 +1,583 @@
-import React, { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, Clock, Pause, Play, RotateCcw, ShoppingBag, Sparkles, Star } from 'lucide-react'
-import { DEMO_OPTIONS } from '../../data/demoConversation'
-import type { DemoDishOption } from '../../data/demoConversation'
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  Clock,
+  Flame,
+  Info,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react'
+import { SHOWCASE_CATALOG } from '../../data/demoCatalog'
+import type { ShowcaseDish } from '../../data/demoCatalog'
+import {
+  DEFAULT_PREFERENCES,
+  SHOWCASE_SUGGESTED_PROMPTS,
+  buildResultFromPreferences,
+  runPreviewQuery,
+} from '../../utils/geniePreviewEngine'
+import type { ExtractedPreferences, PreviewSort } from '../../utils/geniePreviewEngine'
 
 interface Props {
-  onStepChange: (step: number) => void
   onTryGenie: () => void
+  onAskInLiveApp: (prompt: string) => void
   reducedMotion: boolean
 }
 
-type MoodChoice = 'filling' | 'light' | 'surprise'
+interface ChatEntry {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  results?: ShowcaseDish[]
+  pairSummary?: {
+    itemNames: string[]
+    subtotal: number
+    deliveryFee: number
+    total: number
+    freeDeliveryUnlocked: boolean
+    restaurantName: string
+    etaMinutes: number
+  }
+  highlightedDishId?: string
+  isEmpty?: boolean
+}
 
-export default function ConversationDemo({ onStepChange, onTryGenie, reducedMotion }: Props) {
-  const [mood, setMood] = useState<MoodChoice | null>(null)
-  const [stage, setStage] = useState<0 | 1 | 2 | 3>(0) // 0=ask mood, 1=options, 2=fastest highlighted, 3=cart+preview
-  const [selectedDish, setSelectedDish] = useState<DemoDishOption | null>(null)
-  const [paused, setPaused] = useState(false)
+const SORT_LABELS: Record<PreviewSort, string> = {
+  best: 'Best match',
+  fastest: 'Fastest ETA',
+  cheapest: 'Lowest price',
+  rating: 'Top rated',
+}
 
-  const options = mood ? DEMO_OPTIONS[mood] : DEMO_OPTIONS.filling
-  const fastest = options.find((o) => o.isFastest) || options[0]
+function getThumbSrc(dish: ShowcaseDish): string {
+  if (dish.image.startsWith('/landing/hero/dishes/')) {
+    const file = dish.image.split('/').pop()
+    return `/food/thumbs/hero-${file}`
+  }
+  return dish.image.replace('/food/', '/food/thumbs/')
+}
+
+function buildInitialTurn(): { entry: ChatEntry; prefs: ExtractedPreferences; results: ShowcaseDish[] } {
+  const initialQuery = SHOWCASE_SUGGESTED_PROMPTS[0]
+  const res = runPreviewQuery(initialQuery, null, [], SHOWCASE_CATALOG)
+  return {
+    entry: {
+      id: 'init-assistant',
+      role: 'assistant',
+      text: res.reply,
+      results: res.results,
+      highlightedDishId: res.highlightedDishId,
+      isEmpty: res.isEmpty,
+    },
+    prefs: res.preferences,
+    results: res.results,
+  }
+}
+
+export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMotion }: Props) {
+  const initial = useRef(buildInitialTurn()).current
+  const [messages, setMessages] = useState<ChatEntry[]>([
+    { id: 'init-user', role: 'user', text: SHOWCASE_SUGGESTED_PROMPTS[0] },
+    initial.entry,
+  ])
+  const [prefs, setPrefs] = useState<ExtractedPreferences>(initial.prefs)
+  const [lastResults, setLastResults] = useState<ShowcaseDish[]>(initial.results)
+  const [input, setInput] = useState('')
+  const [inputError, setInputError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const streamEndRef = useRef<HTMLDivElement>(null)
+  const timerRef = useRef<number | null>(null)
+  const reqSeqRef = useRef(0)
 
   useEffect(() => {
-    onStepChange(stage)
-  }, [stage, onStepChange])
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current)
+    }
+  }, [])
 
-  // Gentle optional progression once user hasn't interacted; stops on pause or reduced motion
-  useEffect(() => {
-    if (reducedMotion || paused || stage >= 3) return
-    const delay = stage === 0 ? 3200 : stage === 1 ? 3000 : 2600
-    const t = window.setTimeout(() => {
-      if (stage === 0) {
-        setMood('filling')
-        setStage(1)
-      } else if (stage === 1) {
-        setStage(2)
-      } else if (stage === 2) {
-        setSelectedDish(fastest)
-        setStage(3)
+  const scrollBottom = () => {
+    streamEndRef.current?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+    })
+  }
+
+  const runPrompt = (rawText: string) => {
+    const trimmed = rawText.trim()
+    if (!trimmed) {
+      setInputError('Enter a craving, budget, or dietary preference to filter the preview catalogue.')
+      return
+    }
+    if (loading) return
+    setInputError('')
+    setInput('')
+
+    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: trimmed }])
+    setLoading(true)
+
+    const seq = ++reqSeqRef.current
+    const delay = reducedMotion ? 0 : 200
+    timerRef.current = window.setTimeout(() => {
+      if (seq !== reqSeqRef.current) return
+      try {
+        const out = runPreviewQuery(trimmed, prefs, lastResults, SHOWCASE_CATALOG)
+        if (seq !== reqSeqRef.current) return
+        setPrefs(out.preferences)
+        setLastResults(out.results)
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: out.reply,
+            results: out.results,
+            pairSummary: out.pairSummary,
+            highlightedDishId: out.highlightedDishId,
+            isEmpty: out.isEmpty,
+          },
+        ])
+      } catch {
+        if (seq !== reqSeqRef.current) return
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'assistant',
+            text: 'Could not filter the preview catalogue right now. Please reset or try another prompt.',
+            isEmpty: true,
+          },
+        ])
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false)
+          window.setTimeout(scrollBottom, 40)
+        }
       }
     }, delay)
-    return () => window.clearTimeout(t)
-  }, [stage, paused, reducedMotion, fastest])
-
-  const pickMood = (choice: MoodChoice) => {
-    setMood(choice)
-    setSelectedDish(null)
-    setStage(1)
   }
 
-  const replay = () => {
-    setMood(null)
-    setSelectedDish(null)
-    setStage(0)
-    setPaused(false)
+  const applyPrefsUpdate = (nextPrefs: ExtractedPreferences) => {
+    const out = buildResultFromPreferences(nextPrefs, '', SHOWCASE_CATALOG)
+    setPrefs(out.preferences)
+    setLastResults(out.results)
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `upd-${Date.now()}`,
+        role: 'assistant',
+        text: out.reply,
+        results: out.results,
+        pairSummary: out.pairSummary,
+        highlightedDishId: out.highlightedDishId,
+        isEmpty: out.isEmpty,
+      },
+    ])
+    window.setTimeout(scrollBottom, 40)
   }
 
-  const addDish = (dish: DemoDishOption) => {
-    setSelectedDish(dish)
-    setStage(3)
+  const resetConversation = () => {
+    reqSeqRef.current += 1
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    setLoading(false)
+    setInput('')
+    setInputError('')
+    setPrefs({ ...DEFAULT_PREFERENCES, excludeAllergens: [] })
+    setLastResults([])
+    setMessages([
+      {
+        id: `welcome-${Date.now()}`,
+        role: 'assistant',
+        text: 'Conversation reset. Ask for a craving, budget, spice level, or Jain-friendly meal from the verified Bengaluru preview catalogue.',
+      },
+    ])
   }
+
+  const activeChips: Array<{ id: string; label: string; onRemove: () => void }> = []
+  if (prefs.diet) {
+    activeChips.push({
+      id: 'diet',
+      label: `Diet: ${prefs.diet === 'jain' ? 'Jain-friendly' : prefs.diet === 'nonveg' ? 'Non-veg' : prefs.diet === 'egg' ? 'Egg' : 'Veg'}`,
+      onRemove: () => applyPrefsUpdate({ ...prefs, diet: undefined }),
+    })
+  }
+  if (prefs.maxTotal !== undefined) {
+    activeChips.push({
+      id: 'budget',
+      label: `Max total: ₹${prefs.maxTotal}`,
+      onRemove: () => applyPrefsUpdate({ ...prefs, maxTotal: undefined }),
+    })
+  }
+  if (prefs.spice) {
+    activeChips.push({
+      id: 'spice',
+      label: prefs.spice === 'spicy' ? 'Spicy (≥ 3/5)' : 'Mild (≤ 2/5)',
+      onRemove: () => applyPrefsUpdate({ ...prefs, spice: undefined }),
+    })
+  }
+  if (prefs.cuisine) {
+    activeChips.push({
+      id: 'cuisine',
+      label: `Cuisine: ${prefs.cuisine}`,
+      onRemove: () => applyPrefsUpdate({ ...prefs, cuisine: undefined }),
+    })
+  }
+  if (prefs.forTwo) {
+    activeChips.push({
+      id: 'forTwo',
+      label: 'Meal for two',
+      onRemove: () => applyPrefsUpdate({ ...prefs, forTwo: false }),
+    })
+  }
+  prefs.excludeAllergens.forEach((a) => {
+    activeChips.push({
+      id: `alg-${a}`,
+      label: `No ${a.replace('_', ' ')}`,
+      onRemove: () =>
+        applyPrefsUpdate({
+          ...prefs,
+          excludeAllergens: prefs.excludeAllergens.filter((x) => x !== a),
+        }),
+    })
+  })
 
   return (
-    <div className="relative rounded-[28px] bg-[#FFFAF3] text-[#20201E] shadow-[0_34px_80px_-24px_rgba(0,0,0,0.45)] overflow-hidden" data-testid="conversation-demo">
-      {/* Mini header bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#20201E]/8 bg-[#FFF1DC]/65 px-5 py-3.5">
+    <div
+      className="relative rounded-3xl bg-white text-[#171B17] border border-[#E5E2DA] shadow-[0_18px_48px_-26px_rgba(23,27,23,0.16)] overflow-hidden"
+      data-testid="conversation-demo"
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E5E2DA] bg-[#FAF9F5] px-4 sm:px-5 py-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F65D0A] text-white shrink-0">
-            <Sparkles className="h-4 w-4" />
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#103B30] text-white shrink-0">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <div className="text-xs font-extrabold text-[#20201E] leading-none">Genie</div>
-            <div className="text-[10px] font-medium text-[#686761] mt-0.5 truncate">Example conversation · Catalogue-backed</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 rounded-full bg-white border border-[#20201E]/10 px-2.5 py-1 text-[11px] font-bold text-[#123D32]">
-            <ShoppingBag className="h-3 w-3 text-[#F65D0A]" />
-            <span data-testid="demo-cart-count">{stage >= 3 ? 1 : 0}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPaused((v) => !v)}
-            aria-label={paused ? 'Resume demo' : 'Pause demo'}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#20201E]/12 bg-white text-[#686761] hover:text-[#20201E]"
-          >
-            {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={replay}
-            aria-label="Replay demo"
-            data-testid="demo-replay"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#20201E]/12 bg-white text-[#686761] hover:text-[#20201E]"
-          >
-            <RotateCcw className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-
-      {/* Chat stream */}
-      <div className="p-4 sm:p-5 space-y-3.5 max-h-[540px] overflow-y-auto">
-        {/* Step 0: User prompt */}
-        <div className="flex justify-end">
-          <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#F65D0A] px-4 py-2.5 text-[13px] font-semibold text-white">
-            I’m hungry. Something spicy and vegetarian under ₹300.
-          </div>
-        </div>
-
-        {/* Genie asks mood */}
-        <div className="flex justify-start">
-          <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[#FFF1DC] px-4 py-2.5 text-[13px] text-[#20201E]">
-            <p className="font-medium">Would you like a filling meal or something light?</p>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {(['filling', 'light', 'surprise'] as MoodChoice[]).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  onClick={() => pickMood(choice)}
-                  data-testid={`demo-mood-${choice}`}
-                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition capitalize ${
-                    mood === choice
-                      ? 'bg-[#123D32] text-[#FFFAF3]'
-                      : 'bg-white border border-[#20201E]/12 text-[#20201E] hover:border-[#F65D0A]'
-                  }`}
-                >
-                  {choice === 'surprise' ? 'Surprise me' : choice}
-                </button>
-              ))}
+            <div className="text-xs font-extrabold text-[#171B17] leading-none">
+              Genie Interactive Preview
+            </div>
+            <div className="text-[11px] font-medium text-[#5A5F57] mt-0.5 truncate">
+              Verified Bengaluru · Read-only preview
             </div>
           </div>
         </div>
 
-        {/* Step 1+: Valid catalogue suggestions */}
-        {stage >= 1 && (
-          <div className="space-y-2 transition-all duration-500">
-            {options.map((opt) => {
-              const highlighted = stage >= 2 && opt.dishId === fastest.dishId
-              return (
-                <div
-                  key={opt.dishId}
-                  className={`flex items-center gap-3 rounded-2xl p-2.5 border transition-all duration-300 ${
-                    highlighted
-                      ? 'bg-[#E1F3E8] border-[#123D32]/30 ring-1 ring-[#123D32]/20'
-                      : 'bg-white border-[#20201E]/8'
-                  }`}
-                >
-                  <img
-                    src={opt.image}
-                    alt={opt.name}
-                    width={64}
-                    height={48}
-                    loading="lazy"
-                    className="h-12 w-16 rounded-xl object-cover shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[12px] font-bold text-[#20201E]">{opt.name}</span>
-                      {highlighted && (
-                        <span className="shrink-0 rounded-full bg-[#123D32] px-2 py-0.5 text-[9px] font-bold text-white">
-                          Fastest
-                        </span>
-                      )}
+        <div className="flex items-center gap-2 shrink-0">
+          <label htmlFor="preview-sort-select" className="sr-only">
+            Sort preview results
+          </label>
+          <select
+            id="preview-sort-select"
+            value={prefs.sortBy}
+            onChange={(e) =>
+              applyPrefsUpdate({ ...prefs, sortBy: e.target.value as PreviewSort })
+            }
+            data-testid="demo-sort-select"
+            className="h-8 rounded-full border border-[#E5E2DA] bg-white px-2.5 text-[11px] font-semibold text-[#171B17]"
+          >
+            {(Object.keys(SORT_LABELS) as PreviewSort[]).map((key) => (
+              <option key={key} value={key}>
+                Sort: {SORT_LABELS[key]}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={resetConversation}
+            aria-label="Reset preview conversation"
+            data-testid="demo-replay"
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-[#E5E2DA] bg-white px-2.5 text-[11px] font-semibold text-[#171B17] hover:border-[#103B30] hover:text-[#103B30] transition"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Extracted preferences strip */}
+      {activeChips.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 px-4 sm:px-5 py-2.5 border-b border-[#E5E2DA] bg-white"
+          aria-label="Active extracted preferences"
+          data-testid="demo-extracted-preferences"
+        >
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#5A5F57] mr-1">
+            Detected:
+          </span>
+          {activeChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={chip.onRemove}
+              aria-label={`Remove filter ${chip.label}`}
+              className="inline-flex items-center gap-1 rounded-full bg-[#EAF2EC] text-[#103B30] border border-[#103B30]/15 px-2.5 py-1 text-[11px] font-semibold hover:bg-[#103B30] hover:text-white transition"
+            >
+              <span>{chip.label}</span>
+              <X className="h-3 w-3 opacity-75" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Conversation thread */}
+      <div
+        className="p-4 sm:p-5 space-y-4 max-h-[430px] overflow-y-auto bg-white"
+        role="log"
+        aria-live="polite"
+      >
+        {messages.map((msg) => (
+          <div key={msg.id} className={reducedMotion ? '' : 'tg-demo-enter'}>
+            {msg.role === 'user' ? (
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#103B30] px-4 py-2.5 text-[13px] font-semibold text-white">
+                  {msg.text}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="max-w-[94%] rounded-2xl rounded-bl-sm bg-[#EAF2EC] border border-[#103B30]/10 px-4 py-2.5 text-[13px] leading-relaxed text-[#171B17]">
+                  {msg.text}
+                </div>
+
+                {/* Bundle summary for meal for two */}
+                {msg.pairSummary && (
+                  <div className="rounded-2xl bg-[#FFF3E4] border border-[#E5D5C0] text-[#171B17] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#9A3404]">
+                        Bundle total · Verified pricing
+                      </div>
+                      <div className="text-sm font-bold mt-0.5 truncate">
+                        {msg.pairSummary.itemNames.join(' + ')}
+                      </div>
+                      <div className="text-xs text-[#4F544E] mt-0.5 tabular-nums">
+                        Subtotal ₹{msg.pairSummary.subtotal} ·{' '}
+                        {msg.pairSummary.freeDeliveryUnlocked
+                          ? 'Free delivery (≥ ₹499)'
+                          : `Delivery ₹${msg.pairSummary.deliveryFee}`}{' '}
+                        · ~{msg.pairSummary.etaMinutes} min ETA
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 text-[10px] text-[#686761] mt-0.5">
-                      <span className="truncate">{opt.restaurantName}</span>
-                      <span className="inline-flex items-center gap-0.5"><Clock className="h-2.5 w-2.5" />~{opt.etaMinutes}m</span>
-                      <span className="inline-flex items-center gap-0.5"><Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />{opt.rating}</span>
+                    <div className="text-left sm:text-right shrink-0">
+                      <div className="text-xl font-extrabold tabular-nums text-[#103B30]">
+                        ₹{msg.pairSummary.total}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAskInLiveApp(
+                            `Find ${msg.pairSummary!.itemNames.join(' and ')} from ${msg.pairSummary!.restaurantName}`,
+                          )
+                        }
+                        className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#9A3404] hover:text-[#103B30] underline underline-offset-4"
+                      >
+                        Order in live Genie <ArrowRight className="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[12px] font-extrabold tabular-nums text-[#20201E]">₹{opt.total}</div>
+                )}
+
+                {/* Catalogue recommendation cards using 128x128 optimized thumbs */}
+                {msg.results && msg.results.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {msg.results.map((dish) => {
+                      const highlighted = msg.highlightedDishId === dish.dishId
+                      return (
+                        <article
+                          key={`${msg.id}-${dish.dishId}`}
+                          className={`flex flex-col justify-between rounded-2xl border p-3 transition-colors duration-150 ${
+                            highlighted
+                              ? 'bg-[#EAF2EC]/55 border-[#103B30]/30'
+                              : 'bg-[#FAF9F5] border-[#E5E2DA] hover:border-[#103B30]/30'
+                          }`}
+                        >
+                          <div className="flex gap-3">
+                            <div className="relative h-14 w-14 rounded-xl overflow-hidden bg-[#FFF3E4] shrink-0 border border-[#E5E2DA]">
+                              <img
+                                src={getThumbSrc(dish)}
+                                alt={dish.name}
+                                width={56}
+                                height={56}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover"
+                              />
+                              {dish.imageKind === 'ai-illustrative' && (
+                                <span
+                                  title="Illustrative AI-generated food photography"
+                                  className="absolute bottom-0 inset-x-0 bg-[#171B17]/80 text-white text-[8px] font-semibold text-center leading-tight py-0.5"
+                                >
+                                  AI photo
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <h3 className="text-[13px] font-bold leading-snug text-[#171B17] truncate">
+                                {dish.name}
+                              </h3>
+                              <p className="text-[11px] text-[#5A5F57] truncate mt-0.5">
+                                {dish.restaurantName} · {dish.cuisine}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-semibold text-[#313630]">
+                                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                                  <Star className="h-3 w-3 fill-[#F6C453] text-[#C84608]" aria-hidden="true" />
+                                  {dish.dishRating}
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                                  <Clock className="h-3 w-3 text-[#103B30]" aria-hidden="true" />
+                                  ~{dish.etaMinutes}m
+                                </span>
+                                {dish.spiceLevel >= 3 && (
+                                  <span className="inline-flex items-center gap-0.5 text-[#9A3404]">
+                                    <Flame className="h-3 w-3" aria-hidden="true" />
+                                    Spicy {dish.spiceLevel}/5
+                                  </span>
+                                )}
+                                {dish.jainFriendly && (
+                                  <span className="text-[#103B30]">Jain</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-2 pt-2 border-t border-[#E5E2DA] flex items-center justify-between gap-2">
+                            <div className="text-[11px] text-[#5A5F57] tabular-nums">
+                              <strong className="text-[13px] font-extrabold text-[#171B17]">
+                                ₹{dish.total}
+                              </strong>{' '}
+                              <span>(₹{dish.price} + ₹{dish.deliveryFee})</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onAskInLiveApp(
+                                  `Tell me more about ${dish.name} from ${dish.restaurantName}`,
+                                )
+                              }
+                              className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-[#9A3404] hover:text-[#103B30] transition"
+                            >
+                              Ask live <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {msg.isEmpty && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => addDish(opt)}
-                      className="mt-0.5 text-[10px] font-bold text-[#F65D0A] hover:underline"
+                      onClick={resetConversation}
+                      className="rounded-full border border-[#103B30]/25 bg-white px-3.5 py-1.5 text-xs font-bold text-[#103B30] hover:bg-[#103B30] hover:text-white transition"
                     >
-                      Add
+                      Clear filters & restart
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onTryGenie}
+                      className="rounded-full bg-[#C84608] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#A93805] transition"
+                    >
+                      Search all 3,000 dishes
                     </button>
                   </div>
-                </div>
-              )
-            })}
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+
+        {loading && (
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#5A5F57]" role="status">
+            <span className="inline-block h-2 w-2 rounded-full bg-[#103B30] animate-pulse" />
+            Filtering verified catalogue records…
           </div>
         )}
 
-        {/* Step 2: Fastest question */}
-        {stage >= 2 && (
-          <>
-            <div className="flex justify-end">
-              <div className="rounded-2xl rounded-br-sm bg-[#F65D0A] px-4 py-2 text-[12px] font-semibold text-white">
-                Which one arrives fastest?
-              </div>
-            </div>
-            <div className="flex justify-start">
-              <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[#E1F3E8] px-4 py-2.5 text-[12px] text-[#092B23] font-medium">
-                <strong>{fastest.name}</strong> from {fastest.restaurantName} is fastest at{' '}
-                <strong>~{fastest.etaMinutes} min</strong> ({fastest.distanceKm.toFixed(1)} km approx. from Bengaluru centre).
-              </div>
-            </div>
-          </>
+        <div ref={streamEndRef} />
+      </div>
+
+      {/* Suggested prompts */}
+      <div className="px-4 sm:px-5 pt-2.5 pb-2 border-t border-[#E5E2DA] bg-[#FAF9F5]">
+        <div className="flex items-center gap-1.5 overflow-x-auto tg-snap-row pb-1">
+          {SHOWCASE_SUGGESTED_PROMPTS.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => runPrompt(sample)}
+              disabled={loading}
+              className="shrink-0 snap-start min-h-[34px] rounded-full border border-[#E5E2DA] bg-white px-3 py-1 text-[11.5px] font-semibold text-[#171B17] hover:border-[#103B30]/45 hover:bg-[#EAF2EC]/55 transition"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Natural-language composer */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          runPrompt(input)
+        }}
+        noValidate
+        className="px-4 sm:px-5 pb-4 pt-1 bg-[#FAF9F5]"
+        aria-label="Try a preview query against the verified catalogue"
+      >
+        <label htmlFor="showcase-prompt-input" className="sr-only">
+          Ask Genie preview
+        </label>
+        <div className="flex items-center gap-2 rounded-full border border-[#E5E2DA] bg-white p-1.5 pl-4 focus-within:border-[#103B30] focus-within:ring-2 focus-within:ring-[#103B30]/12 transition">
+          <input
+            id="showcase-prompt-input"
+            type="text"
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value)
+              if (inputError) setInputError('')
+            }}
+            disabled={loading}
+            placeholder="Try: mild dosa, no dairy under ₹400…"
+            data-testid="demo-prompt-input"
+            className="flex-1 min-w-0 bg-transparent text-sm text-[#171B17] placeholder:text-[#6B7068] focus:outline-none py-1.5"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            data-testid="demo-prompt-submit"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#C84608] hover:bg-[#A93805] disabled:opacity-60 px-4 text-xs sm:text-sm font-bold text-white transition"
+          >
+            <span>Ask</span>
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        {inputError && (
+          <p role="alert" className="mt-1.5 px-3 text-xs font-semibold text-[#C84608]">
+            {inputError}
+          </p>
         )}
 
-        {/* Step 3: Confirmation preview (sample only) */}
-        {stage >= 3 && (selectedDish || fastest) && (() => {
-          const picked = selectedDish || fastest
-          return (
-            <div className="space-y-2.5">
-              <div className="flex justify-end">
-                <div className="rounded-2xl rounded-br-sm bg-[#F65D0A] px-4 py-2 text-[12px] font-semibold text-white">
-                  Add that one.
-                </div>
-              </div>
-              <div className="rounded-2xl border border-[#123D32]/20 bg-[#123D32] p-4 text-[#FFFAF3]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFCA45]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Order preview · Sample only
-                  </span>
-                  <span className="text-[10px] text-[#E1F3E8]/80">Requires confirm</span>
-                </div>
-                <div className="mt-2.5 flex items-baseline justify-between gap-2 text-sm font-bold">
-                  <span className="truncate">{picked.name}</span>
-                  <span className="tabular-nums">₹{picked.total}</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-[#E1F3E8]/80 tabular-nums">
-                  <span>Item ₹{picked.price} + Delivery ₹{picked.deliveryFee}</span>
-                  <span>~{picked.etaMinutes} min ETA</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onTryGenie}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FFCA45] px-4 py-2 text-xs font-extrabold text-[#092B23] hover:bg-[#ffd66b] transition"
-                >
-                  Try it for real in Genie <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          )
-        })()}
-      </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A5F57]">
+          <span className="inline-flex items-center gap-1">
+            <Info className="h-3 w-3 shrink-0 text-[#103B30]" aria-hidden="true" />
+            Deterministic catalogue preview · No live LLM or cart writes
+          </span>
+          <button
+            type="button"
+            onClick={onTryGenie}
+            data-testid="demo-open-live-genie"
+            className="inline-flex items-center gap-1 font-bold text-[#103B30] hover:text-[#C84608] transition"
+          >
+            Open live Genie AI <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

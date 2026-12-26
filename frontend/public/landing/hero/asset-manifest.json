@@ -1,0 +1,90 @@
+{
+  "phase": "light-theme-production",
+  "updatedAt": "2026-12-25",
+  "note": "Optimized WebP assets actively used by the light-theme landing page and auth experience. Large transparent PNG archives and the unused dark-mode hero-atmosphere backdrop were removed during dead-asset cleanup. Illustrative AI-generated photography is clearly distinguished from catalogue food photos.",
+  "dishes": [
+    {
+      "id": "biryani",
+      "name": "Hyderabadi Dum Biryani",
+      "files": {
+        "desktop": "/landing/hero/dishes/biryani.webp",
+        "mobile": "/landing/hero/dishes/biryani-520.webp",
+        "thumb": "/food/thumbs/hero-biryani.webp"
+      },
+      "dimensions": "900x900 / 520x520 / 128x128",
+      "transparentRequired": true,
+      "illustrative": true,
+      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "status": "active"
+    },
+    {
+      "id": "dosa",
+      "name": "Masala Dosa",
+      "files": {
+        "desktop": "/landing/hero/dishes/dosa.webp",
+        "thumb": "/food/thumbs/hero-dosa.webp"
+      },
+      "dimensions": "900x900 / 128x128",
+      "transparentRequired": true,
+      "illustrative": true,
+      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "status": "active"
+    },
+    {
+      "id": "paneer",
+      "name": "Paneer Butter Masala",
+      "files": {
+        "desktop": "/landing/hero/dishes/paneer.webp",
+        "thumb": "/food/thumbs/hero-paneer.webp"
+      },
+      "dimensions": "900x900 / 128x128",
+      "transparentRequired": true,
+      "illustrative": true,
+      "source": "AI-generated (Nano Banana) + alpha extraction + handle cutout + WebP optimization",
+      "status": "active"
+    },
+    {
+      "id": "chole",
+      "name": "Chole Bhature",
+      "files": {
+        "desktop": "/landing/hero/dishes/chole.webp",
+        "thumb": "/food/thumbs/hero-chole.webp"
+      },
+      "dimensions": "900x900 / 128x128",
+      "transparentRequired": true,
+      "illustrative": true,
+      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "status": "active"
+    },
+    {
+      "id": "thali",
+      "name": "Indian Vegetarian Thali",
+      "files": {
+        "desktop": "/landing/hero/dishes/thali.webp",
+        "thumb": "/food/thumbs/hero-thali.webp"
+      },
+      "dimensions": "900x900 / 128x128",
+      "transparentRequired": true,
+      "illustrative": true,
+      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "status": "active"
+    }
+  ],
+  "ingredients": [
+    { "id": "fried-onion", "file": "/landing/hero/ingredients/fried-onion.webp", "dishes": ["biryani"], "source": "AI-generated (Nano Banana) + alpha extraction" },
+    { "id": "saffron", "file": "/landing/hero/ingredients/saffron.webp", "dishes": ["biryani", "paneer"], "source": "AI-generated (Nano Banana) + alpha extraction" },
+    { "id": "star-anise", "file": "/landing/hero/ingredients/star-anise.webp", "dishes": ["biryani", "thali"], "source": "AI-generated (Nano Banana) + alpha extraction" },
+    { "id": "curry-leaves", "file": "/landing/hero/ingredients/curry-leaves.webp", "dishes": ["dosa", "thali"], "source": "AI-generated (Nano Banana) + shadow strip" },
+    { "id": "cardamom", "file": "/landing/hero/ingredients/cardamom.webp", "dishes": ["biryani"], "source": "Extracted pod from project spices.webp" },
+    { "id": "mint", "file": "/landing/hero/ingredients/mint.webp", "dishes": ["biryani", "thali"], "source": "Project asset + shadow strip" },
+    { "id": "coriander", "file": "/landing/hero/ingredients/coriander.webp", "dishes": ["biryani", "dosa", "paneer", "chole", "thali"], "source": "Project asset + shadow strip" },
+    { "id": "green-chilli", "file": "/landing/hero/ingredients/green-chilli.webp", "dishes": ["dosa", "paneer", "chole"], "source": "Project asset + shadow strip" },
+    { "id": "lemon-wedge", "file": "/landing/hero/ingredients/lemon-wedge.webp", "dishes": ["dosa", "chole", "thali"], "source": "Project asset + shadow strip" },
+    { "id": "onion-ring", "file": "/landing/hero/ingredients/onion-ring.webp", "dishes": ["chole", "thali"], "source": "Project asset + shadow strip + hole clear" },
+    { "id": "spices", "file": "/landing/hero/ingredients/spices.webp", "dishes": ["paneer"], "source": "Project asset + shadow strip" }
+  ],
+  "derivedSets": {
+    "recommendationThumbs": { "path": "/food/thumbs/*.webp", "dimensions": "128x128", "count": 51 },
+    "editorialGalleryCards": { "path": "/food/cards/*.webp", "dimensions": "440x330", "count": 46 }
+  }
+}

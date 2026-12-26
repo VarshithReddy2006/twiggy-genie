@@ -108,39 +108,4 @@ export const GROUP_DEMO_PICKS = [
   { name: 'Rohan', dish: 'Masala Dosa', note: 'Jain-compatible option' },
 ]
 
-export const PERSONALISATION_CALLOUTS = [
-  {
-    id: 'diet',
-    position: 'top-left' as const,
-    title: 'Made for your diet',
-    copy: 'Discover meals that match your dietary preferences.',
-    sampleLabel: 'Diet filter preview',
-    sampleDetail: 'Veg, Jain, Eggetarian & Non-Veg profiles filter every suggestion and restaurant menu before ranking.',
-  },
-  {
-    id: 'budget',
-    position: 'top-right' as const,
-    title: 'Within your budget',
-    copy: 'Compare complete prices before ordering.',
-    sampleLabel: 'Sample total breakdown',
-    sampleDetail: 'Vada Pav (Special): ₹114 + ₹35 delivery = ₹149 est. total. Free delivery unlocks automatically at ₹499.',
-  },
-  {
-    id: 'location',
-    position: 'bottom-left' as const,
-    title: 'Around you',
-    copy: 'Explore nearby restaurants and estimated delivery times.',
-    sampleLabel: 'Estimated ETA formula',
-    sampleDetail: 'Prep time + urban travel estimate (e.g., 7.4 km approx. from Bengaluru centre → ~40 min ETA).',
-  },
-  {
-    id: 'allergen',
-    position: 'bottom-right' as const,
-    title: 'Your restrictions matter',
-    copy: 'Filter dishes using available allergen information.',
-    sampleLabel: 'Sample excluded dish',
-    sampleDetail: 'Lemon Rice (Regular · D0010) lists peanut as an allergen and is excluded automatically for peanut-allergic profiles.',
-  },
-]
-
 export const GITHUB_REPO_URL = 'https://github.com/VarshithReddy2006/twiggy-genie'

@@ -1,94 +1,131 @@
 import React, { useState } from 'react'
-import { DEMO_HIGHLIGHTS } from '../../data/demoConversation'
+import { ArrowRight, ChevronDown, ShieldCheck } from 'lucide-react'
 import ConversationDemo from './ConversationDemo'
 
 interface Props {
   reducedMotion: boolean
   onTryGenie: () => void
+  onAskInLiveApp: (prompt: string) => void
 }
 
-export default function GenieDemoSection({ reducedMotion, onTryGenie }: Props) {
-  const [step, setStep] = useState(0)
+const VERIFIED_PIPELINE = [
+  {
+    title: 'Intent understanding',
+    detail: 'Parses cravings, spice level, budget, dietary rules and Hinglish queries via Groq / Nemotron / Gemini with deterministic fallback.',
+  },
+  {
+    title: 'Catalogue retrieval',
+    detail: 'Queries 120 restaurants and 3,000 dishes across 6 Indian cities with open-hours and Haversine ETA calculation.',
+  },
+  {
+    title: 'MCP Streamable HTTP tools',
+    detail: 'Runs 8 typed tools over /mcp (plus update_cart_item) authenticated with per-user Bearer JWT tokens.',
+  },
+  {
+    title: 'Code-level safety filtering',
+    detail: 'Enforces 4 diets, 7 allergens, closed-restaurant blocking and delivery-fee-inclusive budgets in backend code.',
+  },
+  {
+    title: 'Recommendation ranking',
+    detail: 'Orders eligible options by open status, rating, ETA, price total and matched user preferences.',
+  },
+  {
+    title: 'Explicit order confirmation',
+    detail: 'preview_order issues a 10-minute confirmation ID (plus double confirmation above ₹2,000) before place_order executes.',
+  },
+]
+
+export default function GenieDemoSection({ reducedMotion, onTryGenie, onAskInLiveApp }: Props) {
+  const [showArchitecture, setShowArchitecture] = useState(false)
 
   return (
     <section
       id="meet-genie"
-      className="relative bg-[#123D32] text-[#FFFAF3] scroll-mt-16 overflow-hidden"
+      className="relative bg-[#FFFFFF] border-y border-[#E5E2DA] scroll-mt-16"
       style={{ paddingBlock: 'var(--tg-section-y)' }}
       data-testid="landing-meet-genie"
     >
-      {/* Subtle organic radial glow (static, GPU-cheap) */}
-      <div
-        className="pointer-events-none absolute -top-28 -right-28 h-[480px] w-[480px] rounded-full bg-[#FFCA45]/10"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#F65D0A]/12"
-        aria-hidden="true"
-      />
-
-      <div className="tg-container relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-10">
-        {/* LEFT SIDE */}
-        <div className="lg:col-span-5">
-          <p className="text-[11px] font-extrabold tracking-[0.18em] uppercase text-[#FFCA45] mb-4">
+      <div className="tg-container grid grid-cols-1 lg:grid-cols-12 items-start gap-8 lg:gap-10">
+        {/* LEFT — Clean concise intro & expandable transparency panel */}
+        <div className="lg:col-span-5 lg:sticky lg:top-24">
+          <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-[#103B30] mb-3">
             Meet Genie
           </p>
           <h2
-            className="tg-font-display font-extrabold tracking-[-0.03em] leading-[1.0] text-[#FFFAF3]"
+            className="tg-font-display font-extrabold tracking-[-0.03em] leading-[1.05] text-[#171B17]"
             style={{ fontSize: 'var(--tg-section-size)' }}
           >
-            Hungry?
+            Less searching.
             <br />
-            <span className="tg-accent-italic text-[#FFCA45]">Let’s talk.</span>
+            Just ask{' '}
+            <span className="tg-accent-italic text-[#F65D0A] font-semibold">Genie.</span>
           </h2>
-          <p className="mt-5 max-w-[40ch] text-[var(--tg-body-size)] leading-relaxed text-[#E1F3E8]/85">
-            Skip the endless scrolling. Tell Genie what you feel like eating and discover options that fit your preferences.
+          <p className="mt-3.5 max-w-[38ch] text-[var(--tg-body-size)] leading-relaxed text-[#5A5F57]">
+            Tell Genie what you crave and discover meals that match your preferences.
           </p>
 
-          <ul className="mt-9 space-y-4">
-            {DEMO_HIGHLIGHTS.map((h) => {
-              const active = step >= h.id
-              return (
-                <li
-                  key={h.id}
-                  className={`flex items-center gap-3.5 transition-all duration-400 ${
-                    active ? 'opacity-100 translate-x-1' : 'opacity-45'
-                  }`}
-                >
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full transition-colors duration-300 shrink-0 ${
-                      step === h.id ? 'bg-[#F65D0A] ring-4 ring-[#F65D0A]/25' : active ? 'bg-[#FFCA45]' : 'bg-[#E1F3E8]/40'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="tg-font-display text-lg sm:text-xl font-bold tracking-tight">
-                    {h.label}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={onTryGenie}
+              data-testid="meet-genie-cta"
+              className="tg-btn-primary group"
+            >
+              Open live Genie
+              <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+            </button>
+          </div>
+
+          <p className="mt-4 inline-flex items-center gap-2 text-xs text-[#5A5F57]">
+            <ShieldCheck className="h-4 w-4 text-[#103B30] shrink-0" aria-hidden="true" />
+            <span>Cart, checkout and live LLM chat require sign-in with confirmation.</span>
+          </p>
+
+          {/* Compact expandable "How Genie works" panel */}
+          <div className="mt-6 border-t border-[#E5E2DA] pt-4">
+            <button
+              type="button"
+              aria-expanded={showArchitecture}
+              aria-controls="genie-architecture-panel"
+              onClick={() => setShowArchitecture((v) => !v)}
+              data-testid="how-genie-works-toggle"
+              className="w-full flex items-center justify-between gap-3 py-1 text-left text-sm font-bold text-[#171B17] hover:text-[#103B30] transition"
+            >
+              <span>How Genie works</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[#103B30] transition-transform duration-200 ${
+                  showArchitecture ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showArchitecture && (
+              <ol
+                id="genie-architecture-panel"
+                className={`mt-3 space-y-2.5 border-l-2 border-[#EAF2EC] pl-4 ${reducedMotion ? '' : 'tg-panel-enter'}`}
+                data-testid="how-genie-works-panel"
+              >
+                {VERIFIED_PIPELINE.map((item) => (
+                  <li key={item.title} className="text-xs leading-relaxed text-[#5A5F57]">
+                    <strong className="text-[#171B17] font-bold">{item.title}:</strong>{' '}
+                    {item.detail}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         </div>
 
-        {/* RIGHT SIDE — Live Interactive Miniature Genie */}
+        {/* RIGHT — Interactive Catalogue-Backed Genie Showcase */}
         <div className="lg:col-span-7">
           <ConversationDemo
-            onStepChange={setStep}
             onTryGenie={onTryGenie}
+            onAskInLiveApp={onAskInLiveApp}
             reducedMotion={reducedMotion}
           />
         </div>
       </div>
-
-      {/* Organic transition curve back to Warm Ivory */}
-      <svg
-        viewBox="0 0 1440 100"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-12 sm:h-20 w-full text-[#FFFAF3]"
-        aria-hidden="true"
-      >
-        <path d="M0 100 L1440 100 L1440 24 C 960 112, 420 -8, 0 70 Z" fill="currentColor" />
-      </svg>
     </section>
   )
 }

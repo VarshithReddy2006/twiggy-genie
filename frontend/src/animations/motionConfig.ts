@@ -1,7 +1,4 @@
 import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
 
 export const MOTION = {
   easeOut: 'power3.out',
@@ -10,4 +7,4 @@ export const MOTION = {
   easeFloat: 'sine.inOut',
 } as const
 
-export { gsap, ScrollTrigger }
+export { gsap }

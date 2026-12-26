@@ -1,40 +1,102 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Sparkles } from 'lucide-react'
-import { HERO_DISHES } from '../../data/heroDishes'
+import { ArrowRight, Mic, Square } from 'lucide-react'
+import { HERO_DISHES, HERO_PROMPT_SUGGESTIONS } from '../../data/heroDishes'
 import type { HeroDish } from '../../data/heroDishes'
 import { MOTION, gsap } from '../../animations/motionConfig'
-import { usePointerParallax } from '../../hooks/usePointerParallax'
-import { HeroPlateDisplay, HeroThumbnails } from './HeroFoodCarousel'
+import { sanitizePromptInput } from '../../hooks/useLandingIntent'
+import { HeroDishSelector, HeroPlateDisplay } from './HeroFoodCarousel'
 import HeroIngredients from './HeroIngredients'
 
 interface Props {
   reducedMotion: boolean
   onStartExploring: () => void
   onSelectDish: (category: string, name: string) => void
-  onSeeHowItWorks: () => void
+  onSubmitPrompt: (prompt: string) => void
+}
+
+type SpeechRecognitionCtor = new () => {
+  lang: string
+  interimResults: boolean
+  onresult: ((ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+function getSpeechRecognition(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor
+    webkitSpeechRecognition?: SpeechRecognitionCtor
+  }
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null
 }
 
 export default function HeroSection({
   reducedMotion,
   onStartExploring,
   onSelectDish,
-  onSeeHowItWorks,
+  onSubmitPrompt,
 }: Props) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [hovering, setHovering] = useState(false)
+  const [hoveringStage, setHoveringStage] = useState(false)
+  const [isVisible, setIsVisible] = useState(true)
+  const [prompt, setPrompt] = useState('')
+  const [promptError, setPromptError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [inputFocused, setInputFocused] = useState(false)
+  const [voiceAvailable, setVoiceAvailable] = useState(false)
+  const [isCompactScreen, setIsCompactScreen] = useState(false)
+
   const heroRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const plateRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLSpanElement>(null)
-  const busyRef = useRef(false)
+  const tagRef = useRef<HTMLSpanElement>(null)
+  const transitionTlRef = useRef<gsap.core.Timeline | null>(null)
+  const submittingRef = useRef(false)
+  const speechRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null)
   const touchStartX = useRef<number | null>(null)
   const mountedOnce = useRef(false)
+  const activeIndexRef = useRef(0)
 
-  usePointerParallax(heroRef, !reducedMotion)
+  activeIndexRef.current = activeIndex
+
+  useEffect(() => {
+    setVoiceAvailable(Boolean(getSpeechRecognition()))
+    const mq = window.matchMedia?.('(max-width: 420px)')
+    const syncCompact = () => setIsCompactScreen(Boolean(mq?.matches))
+    syncCompact()
+    mq?.addEventListener('change', syncCompact)
+    return () => {
+      mq?.removeEventListener('change', syncCompact)
+      try {
+        speechRef.current?.stop()
+      } catch {
+        // ignore
+      }
+      transitionTlRef.current?.kill()
+    }
+  }, [])
+
+  // Pause autoplay when hero scrolls offscreen
+  useEffect(() => {
+    const el = heroRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const obs = new IntersectionObserver(
+      (entries) => setIsVisible(entries[0]?.isIntersecting ?? true),
+      { threshold: 0.2 },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
 
   const activeDish = HERO_DISHES[activeIndex]
 
-  // One-shot opening sequence (never replays on dish switches)
+  // Short, non-blocking entrance (no layout-shifting headline height change)
   useEffect(() => {
     if (mountedOnce.current) return
     mountedOnce.current = true
@@ -42,58 +104,162 @@ export default function HeroSection({
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: MOTION.easeOut } })
-      tl.from('.tg-nav-item', { y: -14, opacity: 0, duration: 0.45, stagger: 0.05 }, 0)
-        .from('.hero-line-inner', { yPercent: 108, opacity: 0, duration: 0.72, stagger: 0.09, ease: MOTION.easeCrisp }, 0.08)
-        .from('.hero-blob', { scale: 0.76, opacity: 0, duration: 0.9, ease: MOTION.easeExpo }, 0.18)
-        .from(plateRef.current, { rotate: -18, scale: 0.86, opacity: 0, duration: 0.95, ease: MOTION.easeExpo }, 0.28)
-        .from('.hero-ingredient', { scale: 0.55, opacity: 0, duration: 0.7, stagger: 0.07, ease: MOTION.easeOut }, 0.5)
-        .from('.hero-stagger', { y: 18, opacity: 0, duration: 0.55, stagger: 0.07 }, 0.62)
+      tl.from(
+        plateRef.current,
+        { y: 18, scale: 0.96, opacity: 0.25, duration: 0.55, clearProps: 'transform,opacity' },
+        0,
+      ).from(
+        '.hero-ing-enter',
+        { opacity: 0, duration: 0.45, stagger: 0.04, clearProps: 'opacity' },
+        0.18,
+      )
     }, heroRef)
 
     return () => ctx.revert()
   }, [reducedMotion])
 
-  // Idle autoplay (7.5s) paused on hover, manual pause, hidden tab, or reduced motion
+  const hasTypedPrompt = prompt.trim().length > 0
   useEffect(() => {
-    if (reducedMotion || paused || hovering) return
-    const timer = window.setInterval(() => {
-      if (document.hidden) return
-      switchDish((activeIndex + 1) % HERO_DISHES.length)
-    }, 7800)
-    return () => window.clearInterval(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, paused, hovering, reducedMotion])
-
-  const switchDish = (nextIdx: number) => {
-    if (nextIdx === activeIndex || busyRef.current) return
-    if (reducedMotion || !plateRef.current) {
-      setActiveIndex(nextIdx)
+    if (reducedMotion || paused || hoveringStage || !isVisible || listening || inputFocused || hasTypedPrompt) {
       return
     }
-    busyRef.current = true
-    const dir = nextIdx > activeIndex ? 1 : -1
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      switchDish((activeIndexRef.current + 1) % HERO_DISHES.length)
+    }, 8200)
+    return () => window.clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, hoveringStage, isVisible, listening, inputFocused, hasTypedPrompt, reducedMotion])
+
+  // Smooth dish transition (550–750ms, rapid-click safe)
+  const switchDish = (nextIdx: number) => {
+    if (nextIdx === activeIndexRef.current) return
+
+    if (transitionTlRef.current) {
+      transitionTlRef.current.kill()
+      transitionTlRef.current = null
+    }
+    if (plateRef.current) gsap.killTweensOf(plateRef.current)
+    if (stageRef.current) gsap.killTweensOf(stageRef.current.querySelectorAll('.hero-ingredient'))
+    gsap.killTweensOf([nameRef.current, tagRef.current].filter(Boolean))
+
+    if (reducedMotion || !plateRef.current || !stageRef.current) {
+      setActiveIndex(nextIdx)
+      if (plateRef.current) gsap.set(plateRef.current, { clearProps: 'transform,opacity' })
+      return
+    }
+
+    const dir = nextIdx > activeIndexRef.current ? 1 : -1
+    const nextDish = HERO_DISHES[nextIdx]
+
     const tl = gsap.timeline({
       onComplete: () => {
-        busyRef.current = false
+        transitionTlRef.current = null
       },
     })
-    tl.to(plateRef.current, {
-      rotate: 14 * dir,
-      scale: 0.88,
-      opacity: 0,
-      duration: 0.3,
-      ease: 'power2.in',
-      onComplete: () => setActiveIndex(nextIdx),
-    })
-      .to('.hero-ingredient', { scale: 0.84, opacity: 0.25, duration: 0.26, ease: 'power2.in' }, 0)
-      .to(nameRef.current, { y: -12, opacity: 0, duration: 0.2 }, 0)
+    transitionTlRef.current = tl
+
+    tl.to(
+      plateRef.current,
+      { x: -22 * dir, scale: 0.94, opacity: 0, duration: 0.24, ease: 'power2.in' },
+      0,
+    )
+      .to(
+        stageRef.current.querySelectorAll('.hero-ingredient'),
+        { opacity: 0, scale: 0.85, duration: 0.2, ease: 'power2.in' },
+        0,
+      )
+      .to([nameRef.current, tagRef.current].filter(Boolean), { opacity: 0, duration: 0.16 }, 0)
+      .call(() => setActiveIndex(nextIdx))
+      .to({}, { duration: 0.04 })
       .fromTo(
         plateRef.current,
-        { rotate: -14 * dir, scale: 0.88, opacity: 0 },
-        { rotate: 0, scale: 1, opacity: 1, duration: 0.52, ease: MOTION.easeExpo },
+        { x: 24 * dir, scale: 0.94, opacity: 0 },
+        { x: 0, scale: 1, opacity: 1, duration: 0.46, ease: MOTION.easeOut, clearProps: 'transform,opacity' },
       )
-      .to('.hero-ingredient', { scale: 1, opacity: 1, duration: 0.48, stagger: 0.03, ease: MOTION.easeOut }, '-=0.42')
-      .fromTo(nameRef.current, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, ease: MOTION.easeOut }, '-=0.38')
+      .call(
+        () => {
+          const nextNodes = stageRef.current?.querySelectorAll('.hero-ingredient')
+          if (!nextNodes?.length) return
+          gsap.killTweensOf(nextNodes)
+          gsap.fromTo(
+            nextNodes,
+            {
+              x: (i: number) => (nextDish.ingredients[i]?.enterFrom.x ?? 0) * 0.55,
+              y: (i: number) => (nextDish.ingredients[i]?.enterFrom.y ?? 14) * 0.55,
+              opacity: 0,
+            },
+            {
+              x: 0,
+              y: 0,
+              opacity: (_i: number, el: Element) => (el.getAttribute('data-ing-layer') === 'far' ? 0.65 : 1),
+              duration: 0.46,
+              stagger: 0.03,
+              ease: MOTION.easeOut,
+              clearProps: 'transform',
+            },
+          )
+        },
+        undefined,
+        '-=0.38',
+      )
+      .fromTo(
+        [nameRef.current, tagRef.current].filter(Boolean),
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: 0.3, ease: MOTION.easeOut, clearProps: 'transform,opacity' },
+        '-=0.32',
+      )
+  }
+
+  const handleSubmit = (e?: React.FormEvent, explicitPrompt?: string) => {
+    e?.preventDefault()
+    if (submittingRef.current || submitting) return
+    const value = sanitizePromptInput(explicitPrompt ?? prompt)
+    if (!value) {
+      setPromptError('Tell Genie what you are craving, or pick a quick suggestion.')
+      return
+    }
+    setPromptError('')
+    submittingRef.current = true
+    setSubmitting(true)
+    onSubmitPrompt(value)
+    window.setTimeout(() => {
+      submittingRef.current = false
+      setSubmitting(false)
+    }, 1200)
+  }
+
+  const handleMicToggle = () => {
+    if (listening) {
+      try {
+        speechRef.current?.stop()
+      } catch {
+        // ignore
+      }
+      setListening(false)
+      return
+    }
+    const SR = getSpeechRecognition()
+    if (!SR) {
+      setPromptError('Voice input is not supported in this browser — type your craving instead.')
+      return
+    }
+    setPromptError('')
+    const rec = new SR()
+    rec.lang = 'en-IN'
+    rec.interimResults = false
+    rec.onresult = (ev) => {
+      const clean = sanitizePromptInput(ev.results?.[0]?.[0]?.transcript || '')
+      if (clean) setPrompt(clean)
+    }
+    rec.onerror = () => setPromptError('Could not hear that clearly. Try again or type your craving.')
+    rec.onend = () => {
+      setListening(false)
+      speechRef.current = null
+    }
+    speechRef.current = rec
+    setListening(true)
+    rec.start()
   }
 
   const onExploreDish = (dish: HeroDish) => onSelectDish(dish.category, dish.name)
@@ -102,134 +268,180 @@ export default function HeroSection({
     <section
       id="top"
       ref={heroRef}
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
-      onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return
-        const dx = e.changedTouches[0].clientX - touchStartX.current
-        touchStartX.current = null
-        if (Math.abs(dx) > 48) {
-          switchDish(dx < 0 ? (activeIndex + 1) % HERO_DISHES.length : (activeIndex - 1 + HERO_DISHES.length) % HERO_DISHES.length)
-        }
-      }}
-      className="tg-grain relative min-h-[92svh] flex items-center pt-28 pb-16 lg:pt-24 lg:pb-12 overflow-hidden bg-[#FFFAF3]"
+      className="relative bg-[#FAF9F5] text-[#171B17] pt-8 pb-12 sm:pt-12 sm:pb-16 lg:py-14 overflow-hidden"
       data-testid="hero-section"
     >
-      {/* Subtle sweeping decorative arc on background */}
-      <svg
-        viewBox="0 0 1200 700"
-        className="pointer-events-none absolute -top-10 right-[-12%] h-[110%] w-[70%] text-[#FFCA45]/25"
-        fill="none"
-        aria-hidden="true"
-        data-depth={reducedMotion ? undefined : 3}
-      >
-        <path d="M220 -40 C 600 180, 900 40, 1180 340" stroke="currentColor" strokeWidth="2.5" strokeDasharray="10 12" />
-        <circle cx="880" cy="360" r="320" stroke="#F65D0A" strokeOpacity="0.14" strokeWidth="1.5" />
-      </svg>
+      {/* Subtle CSS architectural grid texture */}
+      <div className="tg-light-grid pointer-events-none absolute inset-0" aria-hidden="true" />
 
-      <div className="tg-container relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-8">
-        {/* LEFT SIDE — 45% (5 cols) */}
-        <div className="lg:col-span-5 text-center lg:text-left">
-          <div className="hero-stagger inline-flex items-center gap-2 text-[11px] font-extrabold tracking-[0.18em] uppercase text-[#C84608] mb-5">
-            <Sparkles className="h-3.5 w-3.5 text-[#F65D0A]" />
-            Your AI Food Companion
-          </div>
-
+      <div className="tg-container relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-6">
+        {/* LEFT — Concise headline & primary AI prompt bar */}
+        <div className="lg:col-span-6 text-center lg:text-left">
           <h1
-            className="tg-font-display font-extrabold text-[#20201E] tracking-[-0.035em] leading-[0.98]"
+            className="tg-font-display font-extrabold tracking-[-0.035em] leading-[1.01] text-[#171B17] min-h-[2.04em]"
             style={{ fontSize: 'var(--tg-hero-size)' }}
           >
-            <span className="tg-mask-line"><span className="hero-line-inner">Good food.</span></span>
-            <span className="tg-mask-line"><span className="hero-line-inner">Great mood.</span></span>
-            <span className="tg-mask-line">
-              <span className="hero-line-inner">
-                Just ask{' '}
-                <span className="relative inline-block">
-                  <span className="tg-accent-italic text-[#F65D0A]">Genie.</span>
-                  <svg viewBox="0 0 180 18" className="absolute -bottom-1.5 left-0 w-full h-3 text-[#FFCA45]" fill="none" aria-hidden="true">
-                    <path d="M3 13 C 52 3, 128 3, 177 12" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-                  </svg>
-                </span>
-              </span>
-            </span>
+            Whatever you’re craving,
+            <br />
+            just ask{' '}
+            <span className="tg-accent-italic text-[#F65D0A] font-semibold">Genie.</span>
           </h1>
 
-          <p className="hero-stagger mt-6 max-w-[44ch] mx-auto lg:mx-0 text-[var(--tg-body-size)] leading-relaxed text-[#686761]">
-            Tell Genie what you’re craving. Discover nearby restaurants, compare meals and order food that fits your taste and budget.
+          <p className="mt-4 max-w-[44ch] mx-auto lg:mx-0 text-[15px] sm:text-[17px] leading-[1.6] text-[#5A5F57]">
+            Discover personalised meals that match your taste, budget and preferences.
           </p>
 
-          <div className="hero-stagger mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
+          {/* Primary Conversational Prompt Input */}
+          <form
+            onSubmit={handleSubmit}
+            className="mt-6 max-w-[520px] mx-auto lg:mx-0"
+            noValidate
+            aria-label="Ask Genie for food recommendations"
+          >
+            <label htmlFor="hero-ai-prompt" className="sr-only">
+              Describe what you are craving
+            </label>
+            <div className="tg-prompt-light flex items-center gap-1 sm:gap-2 p-1.5 pl-4 sm:pl-5 rounded-full">
+              <input
+                id="hero-ai-prompt"
+                type="text"
+                value={prompt}
+                onFocus={() => setInputFocused(true)}
+                onBlur={() => setInputFocused(false)}
+                onChange={(e) => {
+                  setPrompt(e.target.value)
+                  if (promptError) setPromptError('')
+                }}
+                disabled={submitting}
+                placeholder={isCompactScreen ? 'Veg under ₹300' : 'Spicy veg food under ₹300...'}
+                data-testid="hero-prompt-input"
+                className="flex-1 min-w-0 bg-transparent text-[13.5px] sm:text-[15px] text-[#171B17] placeholder:text-[#6B7068] focus:outline-none py-2.5"
+              />
+              {voiceAvailable && (
+                <button
+                  type="button"
+                  onClick={handleMicToggle}
+                  aria-label={listening ? 'Stop voice input' : 'Speak your craving'}
+                  aria-pressed={listening}
+                  data-testid="hero-mic-button"
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${
+                    listening
+                      ? 'bg-[#C84608] text-white ring-4 ring-[#F65D0A]/25'
+                      : 'text-[#5A5F57] hover:text-[#103B30] hover:bg-[#EAF2EC]'
+                  }`}
+                >
+                  {listening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                data-testid="hero-cta-primary"
+                className="tg-btn-primary !min-h-[44px] !px-4 sm:!px-5 shrink-0 text-[13.5px] sm:text-sm group"
+              >
+                <span>{submitting ? 'Opening…' : 'Ask Genie'}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </button>
+            </div>
+            {promptError && (
+              <p role="alert" className="mt-2 px-4 text-left text-xs font-semibold text-[#C84608]">
+                {promptError}
+              </p>
+            )}
+          </form>
+
+          {/* Quick Prompt Suggestions */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+            {HERO_PROMPT_SUGGESTIONS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  setPrompt(item.prompt)
+                  setPromptError('')
+                  handleSubmit(undefined, item.prompt)
+                }}
+                data-testid={`hero-prompt-chip-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                className="min-h-[34px] px-3.5 py-1.5 rounded-full border border-[#E5E2DA] bg-white hover:border-[#103B30]/45 hover:bg-[#EAF2EC]/55 text-xs font-medium text-[#343934] hover:text-[#103B30] transition"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Secondary Action & Verified Stats */}
+          <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs sm:text-[13px] font-medium text-[#5A5F57]">
             <button
               type="button"
               onClick={onStartExploring}
-              data-testid="hero-cta-primary"
-              className="tg-btn-primary w-full sm:w-auto"
+              className="font-semibold text-[#103B30] hover:text-[#C84608] underline underline-offset-4 transition"
             >
-              Start exploring
-              <ArrowRight className="h-4 w-4 tg-btn-arrow" />
+              Explore dishes
             </button>
-            <button
-              type="button"
-              onClick={onSeeHowItWorks}
-              className="tg-btn-secondary w-full sm:w-auto"
-            >
-              See how it works
-            </button>
+            <span>
+              120 restaurants <span className="mx-1.5 text-[#C84608]" aria-hidden="true">·</span> 3,000 dishes{' '}
+              <span className="mx-1.5 text-[#C84608]" aria-hidden="true">·</span> 6 cities
+            </span>
           </div>
-
-          <p className="hero-stagger mt-6 text-xs sm:text-[13px] font-semibold tracking-wide text-[#686761]">
-            120 Restaurants <span className="mx-1.5 text-[#F65D0A]">·</span> 3,000 Dishes <span className="mx-1.5 text-[#F65D0A]">·</span> 6 Cities
-          </p>
         </div>
 
-        {/* RIGHT SIDE — 55% (7 cols) */}
-        <div className="lg:col-span-7 relative flex flex-col items-center">
+        {/* RIGHT — Clean Light-Mode Food Composition */}
+        <div
+          ref={stageRef}
+          onMouseEnter={() => setHoveringStage(true)}
+          onMouseLeave={() => setHoveringStage(false)}
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0].clientX
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartX.current === null) return
+            const dx = e.changedTouches[0].clientX - touchStartX.current
+            touchStartX.current = null
+            if (Math.abs(dx) > 48) {
+              switchDish(
+                dx < 0
+                  ? (activeIndex + 1) % HERO_DISHES.length
+                  : (activeIndex - 1 + HERO_DISHES.length) % HERO_DISHES.length,
+              )
+            }
+          }}
+          className="lg:col-span-6 relative flex flex-col items-center"
+        >
           <div className="relative w-full max-w-[540px] aspect-square flex items-center justify-center">
-            {/* Organic turmeric yellow backdrop circle */}
-            <div
-              className="hero-blob absolute inset-[6%] rounded-[48%_52%_54%_46%/46%_54%_46%_54%] transition-colors duration-700"
-              style={{ backgroundColor: activeDish.accentBg }}
-              data-depth={reducedMotion ? undefined : 4}
-              aria-hidden="true"
-            />
-            {/* Partial concentric decorative ring */}
-            <svg
-              viewBox="0 0 400 400"
-              className="pointer-events-none absolute inset-0 w-full h-full transition-colors duration-700"
-              style={{ color: activeDish.accentRing }}
-              fill="none"
-              aria-hidden="true"
-              data-depth={reducedMotion ? undefined : 5}
-            >
-              <circle cx="200" cy="200" r="188" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="160 95 45 95" strokeLinecap="round" />
-            </svg>
-
-            {/* Independent floating ingredient cutouts */}
-            <HeroIngredients activeIndex={activeIndex} reducedMotion={reducedMotion} />
-
-            {/* Dominant overhead food plate */}
-            <HeroPlateDisplay dish={activeDish} onExploreDish={onExploreDish} plateRef={plateRef} />
-
-            {/* Subtle spacing & scroll target */}
-            <div className="hero-stagger hidden sm:flex items-center gap-1.5 absolute top-[8%] left-[-2%] z-30 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#123D32] shadow-[0_14px_28px_-14px_rgba(9,43,35,0.28)]"
-              data-depth={reducedMotion ? undefined : 8}
-            >
-              <Sparkles className="h-3 w-3 text-[#F65D0A]" /> Genie recommends
+            <div className="hero-ing-enter contents">
+              <HeroIngredients
+                ingredients={activeDish.ingredients}
+                dishKey={activeDish.id}
+                reducedMotion={reducedMotion}
+              />
             </div>
 
-            <div
-              className="hero-stagger absolute bottom-[5%] left-[6%] sm:left-[4%] z-30 rounded-2xl bg-[#092B23] text-[#FFFAF3] px-4 py-2 shadow-[0_18px_36px_-16px_rgba(9,43,35,0.45)]"
-              data-depth={reducedMotion ? undefined : 9}
-            >
-              <div className="text-[10px] font-bold uppercase tracking-widest text-[#FFCA45]">{activeDish.indexLabel} · Featured</div>
-              <span ref={nameRef} className="block tg-font-display text-sm sm:text-base font-bold leading-tight mt-0.5" data-testid="hero-dish-name">
+            <HeroPlateDisplay
+              dish={activeDish}
+              onExploreDish={onExploreDish}
+              plateRef={plateRef}
+              reducedMotion={reducedMotion}
+            />
+
+            {/* Minimal dish label */}
+            <div className="pointer-events-none absolute bottom-[1%] sm:bottom-[2%] left-1/2 -translate-x-1/2 z-30 text-center whitespace-nowrap">
+              <span
+                ref={tagRef}
+                className="block text-[10.5px] font-bold tracking-[0.14em] uppercase text-[#5A5F57]"
+              >
+                {activeDish.tagline}
+              </span>
+              <span
+                ref={nameRef}
+                data-testid="hero-dish-name"
+                className="block tg-font-display text-base sm:text-lg font-bold text-[#171B17] tracking-tight"
+              >
                 {activeDish.name}
               </span>
             </div>
           </div>
 
-          <HeroThumbnails
+          <HeroDishSelector
             dishes={HERO_DISHES}
             activeIndex={activeIndex}
             onSelect={switchDish}

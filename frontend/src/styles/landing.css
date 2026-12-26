@@ -1,9 +1,9 @@
 @import './landing-tokens.css';
 
-/* Scoped strictly under .tg-landing so the authenticated app stays untouched */
+/* Scoped strictly under .tg-landing so /app stays untouched */
 .tg-landing {
   font-family: var(--tg-font-body);
-  background-color: var(--tg-ivory);
+  background-color: var(--tg-bg);
   color: var(--tg-ink);
   overflow-x: clip;
   position: relative;
@@ -29,66 +29,36 @@
   padding-inline: var(--tg-pad-x);
 }
 
-.tg-mask-line {
-  overflow: hidden;
-  display: block;
+/* Subtle editorial grid texture for light hero (zero image cost, zero repaint) */
+.tg-light-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 27, 23, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 27, 23, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 82% 76% at 50% 42%, #000 35%, transparent 92%);
+  -webkit-mask-image: radial-gradient(ellipse 82% 76% at 50% 42%, #000 35%, transparent 92%);
 }
 
-.tg-mask-line > span {
-  display: inline-block;
-  will-change: transform, opacity;
-}
-
-/* Primary Pill Buttons (56–60px height) */
+/* Light primary CTA button (WCAG AA >= 5.1:1 white on #C84608) */
 .tg-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  min-height: 58px;
-  padding: 0 2rem;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.5rem;
   border-radius: 999px;
   background-color: var(--tg-orange);
-  color: var(--tg-white);
+  color: #FFFFFF;
   font-weight: 700;
-  font-size: 0.98rem;
+  font-size: 0.94rem;
   letter-spacing: -0.01em;
   box-shadow: var(--tg-shadow-btn);
-  transition: transform 0.28s var(--tg-ease-out), background-color 0.25s ease, box-shadow 0.28s ease;
+  transition: transform 0.2s var(--tg-ease-out), background-color 0.18s ease, box-shadow 0.2s ease;
 }
 
 .tg-btn-primary:hover {
-  background-color: var(--tg-orange-deep);
-  transform: translateY(-2px);
-}
-
-.tg-btn-primary:hover .tg-btn-arrow {
-  transform: translateX(4px);
-}
-
-.tg-btn-arrow {
-  transition: transform 0.25s var(--tg-ease-out);
-}
-
-.tg-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 58px;
-  padding: 0 1.75rem;
-  border-radius: 999px;
-  border: 1.5px solid rgba(32, 32, 30, 0.16);
-  color: var(--tg-ink);
-  font-weight: 600;
-  font-size: 0.96rem;
-  background-color: transparent;
-  transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s var(--tg-ease-out);
-}
-
-.tg-btn-secondary:hover {
-  border-color: var(--tg-forest);
-  background-color: rgba(18, 61, 50, 0.05);
+  background-color: var(--tg-orange-hover);
   transform: translateY(-1px);
 }
 
@@ -96,35 +66,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  min-height: 62px;
-  padding: 0 2.3rem;
+  gap: 0.55rem;
+  min-height: 52px;
+  padding: 0 1.85rem;
   border-radius: 999px;
-  background-color: var(--tg-forest-dark);
-  color: var(--tg-ivory);
+  background-color: var(--tg-forest);
+  color: #FFFFFF;
   font-weight: 700;
-  font-size: 1.02rem;
-  box-shadow: 0 18px 36px -14px rgba(9, 43, 35, 0.45);
-  transition: transform 0.28s var(--tg-ease-out), background-color 0.25s ease;
+  font-size: 0.98rem;
+  box-shadow: 0 14px 30px -16px rgba(16, 59, 48, 0.48);
+  transition: transform 0.2s var(--tg-ease-out), background-color 0.18s ease;
 }
 
 .tg-btn-forest:hover {
-  background-color: var(--tg-forest);
-  transform: translateY(-3px);
+  background-color: var(--tg-forest-dark);
+  transform: translateY(-1px);
 }
 
-.tg-btn-forest:hover .tg-btn-arrow {
-  transform: translateX(5px);
-}
-
-/* Nav animated underline */
+/* Clean light navigation links with subtle underline */
 .tg-nav-link {
   position: relative;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  color: var(--tg-ink);
+  color: var(--tg-muted);
   padding-block: 0.25rem;
-  transition: color 0.2s ease;
+  transition: color 0.18s ease;
+}
+
+.tg-nav-link:hover,
+.tg-nav-link[data-active='true'] {
+  color: var(--tg-ink);
 }
 
 .tg-nav-link::after {
@@ -138,7 +109,7 @@
   background-color: var(--tg-orange);
   transform: scaleX(0);
   transform-origin: right;
-  transition: transform 0.3s var(--tg-ease-out);
+  transition: transform 0.22s var(--tg-ease-out);
 }
 
 .tg-nav-link:hover::after,
@@ -147,54 +118,51 @@
   transform-origin: left;
 }
 
-/* Hero plate & ingredient layers */
-.tg-plate-shadow {
-  box-shadow: var(--tg-shadow-plate);
+/* Light hero prompt bar */
+.tg-prompt-light {
+  background-color: #FFFFFF;
+  border: 1px solid var(--tg-border);
+  box-shadow: 0 14px 34px -18px rgba(16, 59, 48, 0.18), 0 1px 2px rgba(23, 27, 23, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.tg-ingredient {
-  filter: drop-shadow(0 16px 18px rgba(32, 32, 30, 0.22));
-  will-change: transform;
+.tg-prompt-light:focus-within {
+  border-color: var(--tg-forest);
+  box-shadow: 0 16px 36px -18px rgba(16, 59, 48, 0.22), 0 0 0 3px rgba(16, 59, 48, 0.1);
+}
+
+/* Natural light-mode drop shadow for transparent food bowls & plates */
+.tg-hero-dish-light {
+  filter: drop-shadow(0 24px 28px rgba(23, 27, 23, 0.16)) drop-shadow(0 8px 12px rgba(23, 27, 23, 0.09));
+}
+
+.tg-ingredient-light {
+  filter: drop-shadow(0 10px 12px rgba(23, 27, 23, 0.14));
   pointer-events: none;
   user-select: none;
 }
 
-/* Subtle idle float on selected ingredients only (disabled under reduced-motion) */
-@keyframes tg-float-a {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(0, -10px, 0) rotate(4deg); }
+.tg-ingredient-light-far {
+  filter: blur(1px) drop-shadow(0 8px 10px rgba(23, 27, 23, 0.1));
+  pointer-events: none;
+  user-select: none;
 }
 
-@keyframes tg-float-b {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(6px, 9px, 0) rotate(-5deg); }
+/* Short purposeful transitions (150–350ms) */
+@keyframes tg-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
-@keyframes tg-spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes tg-wave {
-  0%, 100% { transform: scaleY(0.32); }
-  50% { transform: scaleY(1); }
-}
-
-.tg-float-a {
-  animation: tg-float-a 5.6s ease-in-out infinite;
-}
-
-.tg-float-b {
-  animation: tg-float-b 6.8s ease-in-out infinite;
-}
-
-.tg-spin-arc {
-  animation: tg-spin-slow 18s linear infinite;
-}
-
-.tg-wave-bar {
-  transform-origin: center;
-  animation: tg-wave 1.15s ease-in-out infinite;
+.tg-demo-enter,
+.tg-panel-enter {
+  animation: tg-panel-enter 0.26s var(--tg-ease-out) both;
 }
 
 /* Horizontal scroll snap without ugly scrollbar */
@@ -207,55 +175,16 @@
   display: none;
 }
 
-/* Category hover lift */
-.tg-dish-orb img {
-  transition: transform 0.55s var(--tg-ease-out);
-}
-
-.tg-dish-orb:hover img {
-  transform: scale(1.06);
-}
-
-.tg-dish-orb:hover .tg-dish-photo {
-  transform: translateY(-10px);
-  box-shadow: 0 32px 54px -20px rgba(9, 43, 35, 0.34);
-}
-
-.tg-dish-orb:hover .tg-dish-ring {
-  transform: rotate(14deg) scale(1.03);
-}
-
-.tg-dish-photo {
-  transition: transform 0.45s var(--tg-ease-out), box-shadow 0.45s var(--tg-ease-out);
-}
-
-.tg-dish-ring {
-  transition: transform 0.6s var(--tg-ease-out);
-}
-
-/* Subtle paper grain overlay (static, zero repaint cost) */
-.tg-grain::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.025;
-  background-image: radial-gradient(rgba(32, 32, 30, 0.9) 0.75px, transparent 0.75px);
-  background-size: 18px 18px;
-}
-
-/* Accessibility: visible focus ring */
-.tg-landing :is(a, button):focus-visible {
-  outline: 2.5px solid var(--tg-orange);
-  outline-offset: 3px;
+/* Accessibility: visible keyboard focus ring */
+.tg-landing :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--tg-orange);
+  outline-offset: 2px;
 }
 
 /* Reduced motion overrides */
 @media (prefers-reduced-motion: reduce) {
-  .tg-float-a,
-  .tg-float-b,
-  .tg-spin-arc,
-  .tg-wave-bar {
+  .tg-demo-enter,
+  .tg-panel-enter {
     animation: none !important;
   }
 
