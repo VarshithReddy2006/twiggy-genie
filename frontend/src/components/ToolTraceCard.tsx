@@ -1,61 +1,109 @@
 import React, { useState } from 'react'
-import { ChevronDown, ChevronRight, ShieldAlert, CheckCircle2, Wrench } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, ShieldAlert, Wrench } from 'lucide-react'
 import type { ToolTrace } from '../types'
+
+const SENSITIVE_KEY_RE = /(token|password|secret|auth|jwt|confirmation_id|cookie)/i
+
+function sanitizeArgs(args?: Record<string, unknown>): Array<[string, string]> {
+  if (!args) return []
+  return Object.entries(args)
+    .filter(([k]) => !SENSITIVE_KEY_RE.test(k))
+    .map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])
+}
+
+function sourceBadge(source?: ToolTrace['source']): string | null {
+  if (source === 'mcp') return 'MCP'
+  if (source === 'rest') return 'REST'
+  if (source === 'internal') return 'Internal'
+  return null
+}
 
 export default function ToolTraceCard({ calls }: { calls: ToolTrace[] }) {
   const [open, setOpen] = useState(calls.some((c) => c.blocked))
   if (!calls.length) return null
 
   const blockedCount = calls.filter((c) => c.blocked).length
+  const label =
+    blockedCount > 0
+      ? `${calls.length} tool${calls.length > 1 ? 's' : ''} · ${blockedCount} blocked`
+      : `${calls.length} tool${calls.length > 1 ? 's' : ''} executed`
 
   return (
-    <div className="mb-2 rounded-xl border border-slate-200 bg-slate-50/90 overflow-hidden text-xs">
+    <div className="mb-2 rounded-xl border border-[#E6E7E0] bg-[#F5F2EB]/70 overflow-hidden text-xs">
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full px-3 py-2 flex items-center justify-between hover:bg-slate-100/80 transition"
+        aria-expanded={open}
+        data-testid="tool-trace-toggle"
+        className="w-full px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-[#F5F2EB] transition"
       >
-        <div className="flex items-center gap-2 text-slate-700 font-semibold">
-          <Wrench className="w-3.5 h-3.5 text-orange-600" />
-          <span>{calls.length} MCP tool call{calls.length > 1 ? 's' : ''}</span>
+        <span className="flex items-center gap-2 text-[#172B23] font-medium min-w-0">
+          <Wrench className="w-3.5 h-3.5 text-[#103B30] shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
           {blockedCount > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
-              <ShieldAlert className="w-3 h-3" /> {blockedCount} blocked
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#FEF3F2] text-[#B42318] border border-[#B42318]/20 text-[10px] font-semibold shrink-0">
+              <ShieldAlert className="w-3 h-3" aria-hidden="true" /> Blocked
             </span>
           )}
-        </div>
-        {open ? <ChevronDown className="w-3.5 h-3.5 text-slate-400" /> : <ChevronRight className="w-3.5 h-3.5 text-slate-400" />}
+        </span>
+        <span className="inline-flex items-center gap-1 text-[11px] text-[#657169] shrink-0">
+          <span>{open ? 'Hide' : 'Expand'}</span>
+          {open ? (
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </span>
       </button>
 
       {open && (
-        <div className="border-t border-slate-200 divide-y divide-slate-200/70 bg-white">
-          {calls.map((c, idx) => (
-            <div key={idx} className="px-3 py-2 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-800">
-                  {c.blocked ? (
-                    <ShieldAlert className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  )}
-                  <span>{c.name}</span>
-                  {c.blocked && (
-                    <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px]">
-                      {c.error_code || 'BLOCKED'}
+        <div className="border-t border-[#E6E7E0] divide-y divide-[#E6E7E0] bg-white">
+          {calls.map((c, idx) => {
+            const safeEntries = sanitizeArgs(c.args)
+            const badge = sourceBadge(c.source)
+            return (
+              <div key={idx} className="px-3 py-2.5 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {c.blocked ? (
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#B42318] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#237A57] shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="font-mono text-[11.5px] font-semibold text-[#172B23] truncate">
+                      {c.name}
                     </span>
+                    {badge && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#F5F2EB] text-[#657169] text-[10px] font-semibold">
+                        {badge}
+                      </span>
+                    )}
+                    {c.blocked && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#FEF3F2] text-[#B42318] text-[10px] font-semibold">
+                        {c.error_code || 'BLOCKED'}
+                      </span>
+                    )}
+                  </div>
+                  {typeof c.duration_ms === 'number' && (
+                    <span className="text-[11px] text-[#657169] tabular-nums shrink-0">{c.duration_ms} ms</span>
                   )}
                 </div>
-                {typeof c.duration_ms === 'number' && (
-                  <span className="text-[10px] text-slate-400 tabular-nums">{c.duration_ms}ms</span>
+
+                {c.summary && <p className="text-[11.5px] text-[#657169] pl-5 leading-snug">{c.summary}</p>}
+
+                {safeEntries.length > 0 && (
+                  <dl className="ml-5 mt-1 rounded-lg bg-[#F5F2EB]/70 px-2.5 py-1.5 space-y-0.5 text-[11px] font-mono text-[#172B23]">
+                    {safeEntries.map(([k, v]) => (
+                      <div key={k} className="flex gap-1.5 break-all">
+                        <dt className="text-[#657169] shrink-0">{k}:</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
               </div>
-              {c.summary && <div className="text-[11px] text-slate-600 pl-5">{c.summary}</div>}
-              {c.args && Object.keys(c.args).length > 0 && (
-                <pre className="ml-5 text-[10px] text-slate-500 bg-slate-50 rounded px-2 py-1 overflow-x-auto font-mono">
-                  {JSON.stringify(c.args)}
-                </pre>
-              )}
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

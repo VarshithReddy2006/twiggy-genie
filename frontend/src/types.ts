@@ -128,6 +128,8 @@ export interface ToolTrace {
   error_code?: string | null
   duration_ms?: number
   summary?: string
+  /** Execution provenance — avoids mislabelling REST/internal calls as remote MCP transport calls. */
+  source?: 'mcp' | 'internal' | 'rest'
 }
 
 export type ChatLanguage = 'auto' | 'en' | 'hinglish'
@@ -148,6 +150,8 @@ export interface ChatMsg {
   content: string
   toolCalls: ToolTrace[]
   preview?: OrderPreview | null
+  confirmedOrderId?: string | null
+  previewError?: string | null
   orderPlaced?: OrderRecord | null
   mode?: string
   latencyMs?: number

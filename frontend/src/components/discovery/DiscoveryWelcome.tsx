@@ -109,10 +109,12 @@ export default function DiscoveryWelcome({ language, onSelect, fallback, busy, c
         </button>
       )}
       <ContextHeader ctx={ctx} />
-      <h2 id="genie-greeting" className={`${compact ? 'mt-2 text-xl' : 'mt-3 text-2xl md:text-[28px]'} font-extrabold tracking-tight text-slate-900`}>
+      <h2 id="genie-greeting" className={`${compact ? 'mt-2 text-xl' : 'mt-2.5 text-2xl md:text-[30px]'} font-extrabold tracking-tight text-[#172B23]`} style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif" }}>
         {data.greeting}
       </h2>
-      <p className="mt-1 text-sm text-slate-500">{data.subtitle}</p>
+      <p className="mt-1 text-sm text-[#657169]">
+        {data.subtitle || 'Tell Genie your taste, budget, and preferences.'}
+      </p>
 
       <div className={`mt-5 transition-opacity duration-200 ${refreshing ? 'opacity-60' : 'opacity-100'}`}>
         {actionError && (
@@ -136,11 +138,11 @@ export default function DiscoveryWelcome({ language, onSelect, fallback, busy, c
         <DiscoveryQuickActions actions={data.quick_actions} active={active} onAction={onAction} disabled={refreshing} />
       </div>
 
-      <p className="mt-4 text-[11px] text-slate-400">
-        Every suggestion is filtered against your {ctx.diet} diet
-        {ctx.allergens.length ? ` and ${ctx.allergens.join(', ')} allergy` : ''} in code. Prices and times are from open
-        restaurants in {ctx.city}
-        {ctx.location_precision === 'city' ? '; delivery times are estimated from the city centre' : ''}.
+      <p className="mt-4 text-[11px] text-[#657169] leading-relaxed">
+        Filtered against your <span className="capitalize font-medium text-[#172B23]">{ctx.diet}</span> diet
+        {ctx.allergens.length ? ` and ${ctx.allergens.join(', ')} allergy rules` : ''} using catalogue metadata.
+        Prices &amp; ETAs come from open restaurants in {ctx.city}
+        {ctx.location_precision === 'city' ? ' (estimated from city centre)' : ''}. Food images are representative/illustrative.
         {data.image_attribution && (
           <>
             {' '}

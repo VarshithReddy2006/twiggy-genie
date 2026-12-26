@@ -35,6 +35,7 @@ from backend.app.services.guardrails import (
     compute_cart_hash,
     parse_json_list,
     validate_add_to_cart,
+    validate_delivery_location,
     verify_confirmation_for_order,
 )
 
@@ -349,6 +350,7 @@ def preview_group_checkout(db: Session, host: User, code: str) -> dict[str, Any]
     restaurant = db.get(Restaurant, view["restaurant"]["id"])
     if not restaurant or not restaurant.is_open:
         raise GuardrailViolation("RESTAURANT_CLOSED", "This restaurant is closed and cannot accept orders.", status_code=400)
+    validate_delivery_location(host, restaurant)
 
     # Re-verify EVERY item against its own member's diet/allergens, and flag any host-level mismatch clearly
     cross_warnings: list[str] = []
@@ -429,10 +431,39 @@ def place_group_order(
     restaurant = db.get(Restaurant, conf.restaurant_id)
     if not restaurant or not restaurant.is_open:
         raise GuardrailViolation("RESTAURANT_CLOSED", "This restaurant is closed.", status_code=400)
+    validate_delivery_location(host, restaurant, expected_address=conf.delivery_address)
 
     now = datetime.now(timezone.utc)
     order_id = f"ORD-{uuid.uuid4().hex[:8].upper()}"
-    conf.used_at = now
+    # Atomic compare-and-set claim prevents concurrent duplicate group orders with the same confirmation_id.
+    claimed_conf = (
+        db.query(OrderConfirmation)
+        .filter(
+            OrderConfirmation.id == conf.id,
+            OrderConfirmation.user_id == host.id,
+            OrderConfirmation.used_at.is_(None),
+        )
+        .update({OrderConfirmation.used_at: now}, synchronize_session=False)
+    )
+    if claimed_conf != 1:
+        db.rollback()
+        raise GuardrailViolation(
+            "CONFIRMATION_ALREADY_USED",
+            "This confirmation_id has already been used. Call preview_group_checkout again.",
+            status_code=409,
+        )
+    claimed_group = (
+        db.query(GroupOrder)
+        .filter(GroupOrder.id == group.id, GroupOrder.status == "OPEN")
+        .update({GroupOrder.status: "LOCKED"}, synchronize_session=False)
+    )
+    if claimed_group != 1:
+        db.rollback()
+        raise GuardrailViolation(
+            "GROUP_NOT_OPEN",
+            "This group order is already being placed or is no longer open.",
+            status_code=409,
+        )
 
     order = Order(
         id=order_id,

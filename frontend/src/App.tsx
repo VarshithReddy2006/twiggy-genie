@@ -1,7 +1,9 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
+  ChevronDown,
   Compass,
   LogOut,
+  MapPin,
   Mic,
   Send,
   ShieldCheck,
@@ -9,6 +11,7 @@ import {
   Sparkles,
   Terminal,
   Trash2,
+  User as UserIcon,
   UserCog,
   Users,
   UtensilsCrossed,
@@ -127,6 +130,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   const [suggestions, setSuggestions] = useState<SuggestionsPayload | null>(null)
   const [activeTab, setActiveTab] = useState<'cart' | 'orders' | 'browse'>('cart')
   const [showProfile, setShowProfile] = useState(false)
+  const [showProfileMenu, setShowProfileMenu] = useState(false)
   const [showMcp, setShowMcp] = useState(false)
   const [showMobilePanel, setShowMobilePanel] = useState(false)
   const [language, setLanguage] = useState<ChatLanguage>('auto')
@@ -139,8 +143,31 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   const [discoveryKey, setDiscoveryKey] = useState(0)
   const bottomRef = useRef<HTMLDivElement>(null)
   const composerInputRef = useRef<HTMLInputElement>(null)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const orderStreamsRef = useRef<Record<string, () => void>>({})
   const groupStreamRef = useRef<(() => void) | null>(null)
+  const sessionUserIdRef = useRef<number | null>(null)
+  const confirmingIdsRef = useRef<Set<string>>(new Set())
+
+  sessionUserIdRef.current = user?.id ?? null
+
+  useEffect(() => {
+    if (!showProfileMenu) return
+    const onOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setShowProfileMenu(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowProfileMenu(false)
+    }
+    window.addEventListener('mousedown', onOutside)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onOutside)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [showProfileMenu])
 
   function showToast(msg: string) {
     setToast(msg)
@@ -162,8 +189,10 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
 
   useEffect(() => {
     if (!user) return
+    const myUserId = user.id
     Promise.all([api.cart(), api.orders(), api.suggestions(), api.history(), api.myGroups()])
       .then(([c, o, s, h, g]) => {
+        if (sessionUserIdRef.current !== myUserId) return // ignore stale response after logout/switch
         setCart(c)
         setOrders(o.orders)
         setSuggestions(s)
@@ -239,7 +268,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   async function sendMessage(text: string, opts?: { confirmHighValue?: boolean; voiceSource?: string }) {
     const trimmed = text.trim()
     if (!trimmed || sending) return
-    setInput('')
+    const myUserId = user?.id ?? null
     setSending(true)
 
     const userMsg: ChatMsg = {
@@ -254,14 +283,20 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
     setMessages((prev) => [...prev, userMsg, asstMsg])
 
     let fullText = ''
+    let succeeded = false
     try {
       await streamChat(trimmed, {
         confirmHighValue: opts?.confirmHighValue,
         language,
         onEvent: (ev, data) => {
+          if (sessionUserIdRef.current !== myUserId) return
           if (ev === 'tool_result') {
             setMessages((prev) =>
-              prev.map((m) => (m.id === asstId ? { ...m, toolCalls: [...m.toolCalls, data] } : m)),
+              prev.map((m) =>
+                m.id === asstId
+                  ? { ...m, toolCalls: [...m.toolCalls, { ...data, source: data.source || 'mcp' }] }
+                  : m,
+              ),
             )
           } else if (ev === 'token') {
             fullText += data.text
@@ -282,9 +317,13 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
             setMessages((prev) => prev.map((m) => (m.id === asstId ? { ...m, preview: data } : m)))
           } else if (ev === 'order_placed') {
             setOrders((prev) => [data, ...prev.filter((o) => o.order_id !== data.order_id)])
+            setMessages((prev) =>
+              prev.map((m) => (m.preview && !m.confirmedOrderId ? { ...m, confirmedOrderId: data.order_id } : m)),
+            )
             setActiveTab('orders')
             ensureOrderStream(data)
           } else if (ev === 'done') {
+            succeeded = true
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === asstId
@@ -295,18 +334,26 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
           }
         },
       })
-      if (readAloud && fullText) speakText(fullText, language)
-      api.suggestions().then(setSuggestions).catch(() => {})
+      if (succeeded && sessionUserIdRef.current === myUserId) {
+        setInput((cur) => (cur.trim() === trimmed ? '' : cur))
+      }
+      if (readAloud && fullText && sessionUserIdRef.current === myUserId) speakText(fullText, language)
+      api.suggestions().then((s) => {
+        if (sessionUserIdRef.current === myUserId) setSuggestions(s)
+      }).catch(() => {})
     } catch (err: any) {
+      if (sessionUserIdRef.current !== myUserId) return
+      // Preserve user-entered text so they can retry without retyping
+      if (!opts?.voiceSource) setInput((cur) => (cur.trim() ? cur : trimmed))
       setMessages((prev) =>
         prev.map((m) =>
           m.id === asstId
-            ? { ...m, streaming: false, content: `Something went wrong: ${err.message}` }
+            ? { ...m, streaming: false, content: `Something went wrong: ${err.message}. Your text has been kept in the input bar.` }
             : m,
         ),
       )
     } finally {
-      setSending(false)
+      if (sessionUserIdRef.current === myUserId) setSending(false)
     }
   }
 
@@ -394,15 +441,15 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
     try {
       const preview = await api.checkoutGroup(code)
       const warnings = preview.cross_member_warnings?.length
-        ? `\n\n⚠️ Note for host: ${preview.cross_member_warnings.join('; ')}`
+        ? `\n\nNote for host: ${preview.cross_member_warnings.join('; ')}`
         : ''
       setMessages((prev) => [
         ...prev,
         {
           id: `gpv-${Date.now()}`,
           role: 'assistant',
-          content: `Group order **${code}** ready for checkout — review everyone's split and confirm below:${warnings}`,
-          toolCalls: [{ name: 'preview_order', ok: true, summary: `Group ${code} total ₹${preview.total}` }],
+          content: `Group order **${code}** ready for review — confirm everyone's split below:${warnings}`,
+          toolCalls: [{ name: 'preview_order', source: 'rest', ok: true, summary: `Group ${code} total ₹${preview.total}` }],
           preview,
           groupCode: code,
         },
@@ -413,26 +460,37 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   }
 
   async function handleConfirmPreview(preview: OrderPreview, groupCode?: string | null) {
+    const confId = preview.confirmation_id
+    if (confirmingIdsRef.current.has(confId)) return
+    confirmingIdsRef.current.add(confId)
+    const myUserId = user?.id ?? null
     setSending(true)
     try {
       const placed = groupCode
-        ? await api.placeGroupOrder(groupCode, preview.confirmation_id, preview.requires_second_confirmation)
-        : await api.placeOrder(preview.confirmation_id, preview.requires_second_confirmation)
+        ? await api.placeGroupOrder(groupCode, confId, preview.requires_second_confirmation)
+        : await api.placeOrder(confId, preview.requires_second_confirmation)
+      if (sessionUserIdRef.current !== myUserId) return
       setOrders((prev) => [placed, ...prev.filter((o) => o.order_id !== placed.order_id)])
-      setCart(await api.cart())
+      const nextCart = await api.cart().catch(() => null)
+      if (nextCart && sessionUserIdRef.current === myUserId) setCart(nextCart)
       if (groupCode) setActiveGroup((g) => (g && g.code === groupCode ? { ...g, status: 'ORDERED', linked_order_id: placed.order_id } : g))
       setActiveTab('orders')
       ensureOrderStream(placed)
       setMessages((prev) => [
-        ...prev,
+        ...prev.map((m) =>
+          m.preview?.confirmation_id === confId
+            ? { ...m, confirmedOrderId: placed.order_id, previewError: null }
+            : m,
+        ),
         {
           id: `conf-${Date.now()}`,
           role: 'assistant',
-          content: `Confirmed! Order **${placed.order_id}** placed from **${placed.restaurant_name}** for **₹${placed.total}** (ETA ~**${placed.eta_minutes} mins** to **${placed.delivery_address}**).`,
+          content: `Confirmed! Simulated order **${placed.order_id}** placed from **${placed.restaurant_name}** for **₹${placed.total}** (est. ~**${placed.eta_minutes} mins** to **${placed.delivery_address}**).`,
           toolCalls: [
             {
               name: 'place_order',
-              args: { confirmation_id: preview.confirmation_id, confirm_high_value: preview.requires_second_confirmation },
+              source: 'rest',
+              args: { confirm_high_value: preview.requires_second_confirmation },
               ok: true,
               summary: `Order ${placed.order_id} placed`,
             },
@@ -440,17 +498,32 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
         },
       ])
     } catch (err: any) {
+      if (sessionUserIdRef.current !== myUserId) return
+      const errCode = err.code || ''
+      const invalidatesPreview = [
+        'CONFIRMATION_ALREADY_USED',
+        'CONFIRMATION_EXPIRED',
+        'ADDRESS_MODIFIED_AFTER_PREVIEW',
+        'CART_MODIFIED_AFTER_PREVIEW',
+        'CITY_MISMATCH',
+        'DELIVERY_ADDRESS_CITY_MISMATCH',
+      ].includes(errCode)
       setMessages((prev) => [
-        ...prev,
+        ...prev.map((m) =>
+          invalidatesPreview && m.preview?.confirmation_id === confId
+            ? { ...m, previewError: err.message }
+            : m,
+        ),
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: `Order blocked by safety check: **${err.message}**`,
-          toolCalls: [{ name: 'place_order', blocked: true, error_code: err.code || 'BLOCKED', summary: err.message }],
+          content: `Order could not be placed: **${err.message}**`,
+          toolCalls: [{ name: 'place_order', source: 'rest', blocked: true, error_code: errCode || 'BLOCKED', summary: err.message }],
         },
       ])
     } finally {
-      setSending(false)
+      confirmingIdsRef.current.delete(confId)
+      if (sessionUserIdRef.current === myUserId) setSending(false)
     }
   }
 
@@ -583,7 +656,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   // Public cinematic landing page at "/" — never blocked on backend health or auth booting!
   if (LANDING_ENABLED && pathname === '/') {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#10271F]" />}>
+      <Suspense fallback={<div className="min-h-screen bg-[#FAF9F5]" />}>
         <LandingPage
           isAuthenticated={Boolean(user)}
           onOpenAuth={(m) => navigate(m === 'signup' ? '/signup' : '/login')}
@@ -664,130 +737,189 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   )
 
   return (
-    <div className="h-screen flex flex-col bg-[#FFFBF7] overflow-hidden">
-      {/* Header matching approved mockup */}
-      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-3 md:px-4 flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
-            <UtensilsCrossed className="w-4 h-4" />
+    <div className="h-screen flex flex-col bg-[#FFFAF3] text-[#172B23] overflow-hidden">
+      {/* Clean 64px header — secondary actions grouped inside Profile menu */}
+      <header className="h-16 shrink-0 bg-white border-b border-[#E6E7E0] px-4 md:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="inline-flex items-center gap-2.5 shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-[#F65D0A] text-white flex items-center justify-center shadow-sm">
+              <UtensilsCrossed className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <span
+              className="font-extrabold text-[15px] tracking-tight text-[#172B23] leading-none"
+              style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif" }}
+            >
+              Twiggy <span className="text-[#C84608]">Genie</span>
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="font-extrabold text-sm text-slate-900 leading-none">
-              Twiggy <span className="text-orange-600">Genie</span>
-            </div>
-            <div className="hidden xl:block text-[10px] text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded font-semibold mt-0.5">
-              MCP Streamable HTTP · Guardrails in Code
-            </div>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowProfile(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E6E7E0] bg-[#F5F2EB]/70 hover:bg-[#F5F2EB] px-3 py-1.5 text-xs font-semibold text-[#172B23] transition truncate max-w-[200px]"
+            title="Delivery location and dietary rules"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#C84608] shrink-0" aria-hidden="true" />
+            <span className="truncate">{user.city}</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* B2: Auto | EN | Hinglish toggle */}
-          <div className="hidden md:flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200 text-[11px] font-semibold">
-            {(['auto', 'en', 'hinglish'] as ChatLanguage[]).map((l) => (
-              <button
-                key={l}
-                onClick={() => setLanguage(l)}
-                className={`px-2.5 py-1 rounded-full transition capitalize ${
-                  language === l
-                    ? 'bg-white text-orange-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {l === 'en' ? 'EN' : l === 'hinglish' ? 'Hinglish' : 'Auto'}
-              </button>
-            ))}
-          </div>
-
-          {/* B1: Read Aloud Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => {
-              if (readAloud) window.speechSynthesis?.cancel()
-              setReadAloud((v) => !v)
-            }}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition ${
-              readAloud
-                ? 'bg-orange-50 border-orange-300 text-orange-700'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-            title="Auto-read Genie replies aloud"
-          >
-            {readAloud ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span className="hidden lg:inline">Read Aloud</span>
-          </button>
-
-          {/* B3: Group Order button */}
-          <button
+            type="button"
             onClick={handleStartGroupOrder}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white hover:bg-[#F5F2EB] border border-[#E6E7E0] text-[#172B23] text-xs font-semibold transition"
             title="Start a shared group order link"
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 text-[#103B30]" aria-hidden="true" />
             <span className="hidden sm:inline">Group Order</span>
           </button>
 
-          {/* Safety profile pill */}
           <button
-            onClick={() => setShowProfile(true)}
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span className="capitalize">{user.diet}</span>
-            <span>·</span>
-            <span>{user.city}</span>
-            {user.allergens.length > 0 && (
-              <>
-                <span>·</span>
-                <span className="text-red-700">no {user.allergens.join(', ')}</span>
-              </>
-            )}
-            <UserCog className="w-3 h-3 ml-0.5 opacity-60" />
-          </button>
-
-          <button
+            type="button"
             onClick={() => setShowMcp(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+            data-testid="mcp-connect-btn"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#103B30] hover:bg-[#0A2921] text-white text-xs font-semibold transition"
+            title="Connect an external MCP client"
           >
-            <Terminal className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">MCP Connect</span>
+            <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">MCP Connect</span>
           </button>
 
           {/* Mobile/Tablet Cart & Orders Drawer Toggle */}
           <button
+            type="button"
             onClick={() => setShowMobilePanel(true)}
-            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-orange-600 text-white text-xs font-bold"
-            title="Open Cart, Orders & Browse"
+            aria-label={`Open cart, orders, and browse (${cart?.item_count || 0} items)`}
+            className="lg:hidden inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[#C84608] hover:bg-[#A93805] text-white text-xs font-semibold"
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>{cart?.item_count || 0}</span>
+            <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="tabular-nums">{cart?.item_count || 0}</span>
           </button>
 
-          <button
-            onClick={handleResetChat}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-            title="Clear chat history"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {/* Profile Menu Popover (groups Language, Read Aloud, Rules, Clear Chat, Logout) */}
+          <div className="relative" ref={profileMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowProfileMenu((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={showProfileMenu}
+              data-testid="profile-menu-btn"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E7E0] bg-white hover:bg-[#F5F2EB] pl-2 pr-2.5 py-1.5 text-xs font-semibold text-[#172B23] transition"
+            >
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#EAF2EC] text-[#103B30] text-[11px] font-bold">
+                {(user.name || 'U').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden sm:inline max-w-[96px] truncate">{user.name.split(' ')[0]}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#657169]" aria-hidden="true" />
+            </button>
 
-          <button
-            onClick={handleLogout}
-            className="p-1.5 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50"
-            title="Log out"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+            {showProfileMenu && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-64 rounded-2xl border border-[#E6E7E0] bg-white shadow-[0_18px_40px_-20px_rgba(23,43,35,0.28)] p-2 z-50 text-xs"
+              >
+                <div className="px-2.5 py-2 border-b border-[#E6E7E0] mb-1.5">
+                  <div className="font-bold text-[#172B23] truncate">{user.name}</div>
+                  <div className="text-[11px] text-[#657169] capitalize truncate mt-0.5">
+                    {user.diet} · {user.city}
+                    {user.allergens.length > 0 ? ` · No ${user.allergens.join(', ')}` : ''}
+                  </div>
+                </div>
+
+                {/* Language selector */}
+                <div className="px-2.5 py-1.5">
+                  <div className="text-[11px] font-semibold text-[#657169] mb-1.5">Language</div>
+                  <div className="grid grid-cols-3 gap-1 bg-[#F5F2EB] p-0.5 rounded-lg">
+                    {(['auto', 'en', 'hinglish'] as ChatLanguage[]).map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        onClick={() => setLanguage(l)}
+                        className={`py-1 rounded-md text-[11px] font-semibold capitalize transition ${
+                          language === l
+                            ? 'bg-white text-[#103B30] shadow-sm'
+                            : 'text-[#657169] hover:text-[#172B23]'
+                        }`}
+                      >
+                        {l === 'en' ? 'EN' : l === 'hinglish' ? 'Hinglish' : 'Auto'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    if (readAloud) window.speechSynthesis?.cancel()
+                    setReadAloud((v) => !v)
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-[#172B23] hover:bg-[#F5F2EB] font-medium transition"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {readAloud ? <Volume2 className="w-3.5 h-3.5 text-[#C84608]" /> : <VolumeX className="w-3.5 h-3.5 text-[#657169]" />}
+                    Read replies aloud
+                  </span>
+                  <span className={`text-[10.5px] font-semibold ${readAloud ? 'text-[#237A57]' : 'text-[#657169]'}`}>
+                    {readAloud ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowProfileMenu(false)
+                    setShowProfile(true)
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-[#172B23] hover:bg-[#F5F2EB] font-medium transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#103B30]" />
+                  Dietary &amp; address rules
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowProfileMenu(false)
+                    handleResetChat()
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-[#172B23] hover:bg-[#F5F2EB] font-medium transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-[#657169]" />
+                  Clear conversation
+                </button>
+
+                <div className="my-1 border-t border-[#E6E7E0]" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowProfileMenu(false)
+                    handleLogout()
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-[#B42318] hover:bg-[#FEF3F2] font-semibold transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {toast && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
+        <div role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#172B23] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
           {toast}
         </div>
       )}
 
-      {/* Main Split Workspace */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] min-h-0 min-w-0">
+      {/* Main Split Workspace (~72-75% chat / ~25-28% commerce panel) */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px] min-h-0 min-w-0">
         {/* Chat Column */}
         <main className="flex flex-col min-h-0 min-w-0 overflow-hidden">
           {/* B4: Weather + Time-of-Day strip (hidden while the discovery welcome already shows the same context) */}
@@ -853,15 +985,34 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                 >
                   {m.role === 'assistant' && <ToolTraceCard calls={m.toolCalls} />}
                   {m.role === 'assistant' ? (
-                    <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-slate-800 shadow-sm whitespace-pre-line leading-relaxed">
-                      {m.content ? renderSimpleMarkdown(m.content) : m.streaming ? 'Thinking...' : ''}
+                    <div className="bg-white border border-[#E6E7E0] rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-[#172B23] shadow-[0_6px_18px_-14px_rgba(23,43,35,0.12)] whitespace-pre-line leading-relaxed">
+                      {(() => {
+                        // Avoid repeating long text enumerations when the exact recommendations render as cards below
+                        const hasCards = Boolean(m.restaurantResults && m.restaurantResults.results.length > 0 && !m.streaming)
+                        const hasLongText = (m.content || '').length > 180 || (m.content || '').split('\n').length > 2
+                        const rawBody =
+                          hasCards && hasLongText && m.restaurantResults?.top_summary
+                            ? m.restaurantResults.top_summary
+                            : m.content
+                        // Keep recommendation intros food-focused by hiding parenthetical raw dish IDs (e.g. "(D1815, D0618)")
+                        const displayBody =
+                          hasCards && rawBody
+                            ? rawBody.replace(/\s*\((?:D\d{4}(?:,\s*)?)+\)/g, '')
+                            : rawBody
+                        return displayBody
+                          ? renderSimpleMarkdown(displayBody)
+                          : m.streaming
+                            ? 'Thinking…'
+                            : ''
+                      })()}
                       {!m.streaming && m.content && (
                         <div className="mt-2 flex justify-end">
                           <button
+                            type="button"
                             onClick={() => speakText(m.content, language)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 hover:bg-orange-50 border border-slate-200 text-[10px] font-semibold text-slate-600 hover:text-orange-700 transition"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5F2EB] hover:bg-[#EAF2EC] text-[10.5px] font-medium text-[#657169] hover:text-[#103B30] transition"
                           >
-                            <Volume2 className="w-3 h-3" /> Listen
+                            <Volume2 className="w-3 h-3" aria-hidden="true" /> Listen
                           </button>
                         </div>
                       )}
@@ -885,14 +1036,20 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                       {m.preview && (
                         <OrderPreviewCard
                           preview={m.preview}
+                          confirmedOrderId={m.confirmedOrderId}
+                          invalidatedReason={m.previewError}
                           onConfirm={(p) => handleConfirmPreview(p, m.groupCode)}
+                          onTrackOrder={() => {
+                            setActiveTab('orders')
+                            setShowMobilePanel(true)
+                          }}
                           disabled={sending}
                         />
                       )}
                       {!m.streaming && m.mode && (
-                        <div className="mt-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-400 flex items-center justify-between">
+                        <div className="mt-2 pt-1.5 border-t border-[#E6E7E0] text-[10.5px] text-[#657169] flex items-center justify-between">
                           <span>engine: {m.mode}</span>
-                          {typeof m.latencyMs === 'number' && <span>{m.latencyMs}ms</span>}
+                          {typeof m.latencyMs === 'number' && <span>{m.latencyMs} ms</span>}
                         </div>
                       )}
                     </div>
@@ -926,26 +1083,26 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
             <div ref={bottomRef} />
           </div>
 
-          {/* Input Bar with Voice Button (B1) */}
+          {/* Clean single prompt composer */}
           <form
             onSubmit={(e) => {
               e.preventDefault()
               sendMessage(input)
             }}
-            className="shrink-0 bg-white border-t border-slate-200 p-3 md:px-8"
+            className="shrink-0 bg-[#FFFAF3] border-t border-[#E6E7E0] p-3 md:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
-            <div className="max-w-3xl mx-auto flex items-center gap-2">
+            <div className="max-w-3xl mx-auto flex items-center gap-2 rounded-2xl bg-white border border-[#E6E7E0] p-1.5 pl-3 shadow-[0_8px_22px_-16px_rgba(23,43,35,0.16)] focus-within:border-[#103B30] focus-within:ring-2 focus-within:ring-[#103B30]/10 transition">
               {messages.length > 0 && discoveryMode !== 'off' && (
                 <button
                   type="button"
                   onClick={() => setShowDiscovery((v) => !v)}
                   aria-pressed={showDiscovery}
-                  className={`p-3 rounded-2xl border transition ${
+                  className={`p-2 rounded-xl transition ${
                     showDiscovery
-                      ? 'bg-orange-50 border-orange-300 text-orange-700'
-                      : 'bg-white border-slate-200 text-slate-500 hover:text-orange-700 hover:border-orange-300'
+                      ? 'bg-[#EAF2EC] text-[#103B30]'
+                      : 'text-[#657169] hover:text-[#103B30] hover:bg-[#F5F2EB]'
                   }`}
-                  title="Discover food"
+                  title="Show food suggestions"
                   aria-label="Show food suggestions"
                   data-testid="discover-toggle"
                 >
@@ -957,8 +1114,9 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={sending}
-                placeholder="Ask Genie in English or Hinglish... or tap mic to speak"
-                className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="Ask Genie what you're craving..."
+                aria-label="Ask Genie what you're craving"
+                className="flex-1 min-w-0 bg-transparent py-2 text-sm text-[#172B23] placeholder:text-[#657169] focus:outline-none"
               />
               <VoiceButton
                 disabled={sending}
@@ -969,7 +1127,8 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
               <button
                 type="submit"
                 disabled={sending || !input.trim()}
-                className="p-3 rounded-2xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white transition shadow-sm"
+                aria-label="Send message"
+                className="p-2.5 rounded-xl bg-[#C84608] hover:bg-[#A93805] disabled:opacity-45 text-white transition"
               >
                 <Send className="w-4 h-4" />
               </button>
@@ -993,8 +1152,8 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                 {
                   id: `pv-${Date.now()}`,
                   role: 'assistant',
-                  content: 'Here is your order preview—please confirm before I place it:',
-                  toolCalls: [{ name: 'preview_order', ok: true, summary: `Preview ${p.confirmation_id} (₹${p.total})` }],
+                  content: 'Here is your order review — please confirm before placing:',
+                  toolCalls: [{ name: 'preview_order', source: 'rest', ok: true, summary: `Preview ready (₹${p.total})` }],
                   preview: p,
                 },
               ])
@@ -1055,8 +1214,8 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                     {
                       id: `pv-${Date.now()}`,
                       role: 'assistant',
-                      content: 'Here is your order preview—please confirm before I place it:',
-                      toolCalls: [{ name: 'preview_order', ok: true, summary: `Preview ${p.confirmation_id} (₹${p.total})` }],
+                      content: 'Here is your order review — please confirm before placing:',
+                      toolCalls: [{ name: 'preview_order', source: 'rest', ok: true, summary: `Preview ready (₹${p.total})` }],
                       preview: p,
                     },
                   ])

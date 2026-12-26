@@ -18,15 +18,15 @@ export default function RestaurantPriceBreakdown({
   const cartFreeUnlocked = sameRestaurantAsCart && cartAwareDeliveryFee === 0 && deliveryFee > 0
   return (
     <div className="text-right tabular-nums shrink-0" data-testid="restaurant-price">
-      <div className="text-[14px] font-extrabold text-slate-900 leading-tight">
+      <div className="text-[14px] font-extrabold text-[#172B23] leading-tight">
         ₹{estimatedTotal}
-        <span className="ml-1 text-[10px] font-semibold text-slate-400">est.</span>
+        <span className="ml-1 text-[10px] font-semibold text-[#657169]">total</span>
       </div>
-      <div className="text-[10px] text-slate-500 leading-tight mt-0.5">
-        ₹{itemPrice} + {deliveryFee > 0 ? `₹${deliveryFee} del.` : 'Free del.'}
+      <div className="text-[10.5px] text-[#657169] leading-tight mt-0.5">
+        ₹{itemPrice} + {deliveryFee > 0 ? `₹${deliveryFee} delivery` : 'free delivery'}
       </div>
       {cartFreeUnlocked && (
-        <div className="text-[9px] font-bold text-emerald-700 mt-0.5">Free del. with cart</div>
+        <div className="text-[9.5px] font-semibold text-[#237A57] mt-0.5">Free delivery with cart</div>
       )}
     </div>
   )

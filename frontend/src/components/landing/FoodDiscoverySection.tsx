@@ -98,20 +98,21 @@ export default function FoodDiscoverySection({ reducedMotion, onSelectFood }: Pr
                     height={330}
                     loading="lazy"
                     decoding="async"
+                    fetchPriority="low"
                     className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.05]"
                   />
                 </div>
                 <div className="p-3">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[13.5px] font-bold text-[#171B17] group-hover:text-[#103B30] truncate transition-colors">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="text-[13.5px] font-bold leading-snug text-[#171B17] group-hover:text-[#103B30] transition-colors">
                       {item.name}
                     </span>
                     <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 text-[#5A5F57] group-hover:text-[#C84608] transition-colors"
+                      className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#5A5F57] group-hover:text-[#C84608] transition-colors"
                       aria-hidden="true"
                     />
                   </div>
-                  <p className="text-[11.5px] text-[#5A5F57] mt-0.5 truncate">{item.hint}</p>
+                  <p className="text-[11.5px] text-[#5A5F57] mt-0.5 leading-snug">{item.hint}</p>
                 </div>
               </button>
             )

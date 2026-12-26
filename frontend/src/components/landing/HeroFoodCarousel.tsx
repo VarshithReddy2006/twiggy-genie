@@ -136,28 +136,27 @@ export function HeroPlateDisplay({
         aria-label={`Explore ${dish.name} restaurants`}
         className="relative z-10 block w-full h-full cursor-pointer focus:outline-none group rounded-3xl"
       >
-        <img
-          src={imgSrc}
-          srcSet={
-            isBiryani && imgSrc === '/landing/hero/dishes/biryani.webp'
-              ? '/landing/hero/dishes/biryani-520.webp 520w, /landing/hero/dishes/biryani.webp 900w'
-              : undefined
-          }
-          sizes="(max-width: 640px) 84vw, (max-width: 1024px) 58vw, 520px"
-          alt={dish.alt}
-          width={900}
-          height={900}
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-          onError={() => {
-            if (imgSrc !== dish.fallbackImage) setImgSrc(dish.fallbackImage)
-          }}
-          style={{
-            transform: `translate3d(0, ${dish.stageYOffset}, 0) scale(${Math.min(dish.stageScale, 1.04)})`,
-          }}
-          className="tg-hero-dish-light h-full w-full object-contain select-none transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-        />
+        <picture>
+          {isBiryani && imgSrc === '/landing/hero/dishes/biryani.webp' && (
+            <source media="(max-width: 640px)" srcSet="/landing/hero/dishes/biryani-520.webp" type="image/webp" />
+          )}
+          <img
+            src={imgSrc}
+            alt={dish.alt}
+            width={900}
+            height={900}
+            loading="eager"
+            fetchPriority="high"
+            decoding="sync"
+            onError={() => {
+              if (imgSrc !== dish.fallbackImage) setImgSrc(dish.fallbackImage)
+            }}
+            style={{
+              transform: `translate3d(0, ${dish.stageYOffset}, 0) scale(${Math.min(dish.stageScale, 1.04)})`,
+            }}
+            className="tg-hero-dish-light h-full w-full object-contain select-none transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          />
+        </picture>
       </button>
     </div>
   )

@@ -14,11 +14,12 @@ import { SHOWCASE_CATALOG } from '../../data/demoCatalog'
 import type { ShowcaseDish } from '../../data/demoCatalog'
 import {
   DEFAULT_PREFERENCES,
+  SHOWCASE_SUGGESTED_PROMPT_ITEMS,
   SHOWCASE_SUGGESTED_PROMPTS,
   buildResultFromPreferences,
   runPreviewQuery,
 } from '../../utils/geniePreviewEngine'
-import type { ExtractedPreferences, PreviewSort } from '../../utils/geniePreviewEngine'
+import type { ExtractedPreferences, PreviewSort, PreviewTurnMode } from '../../utils/geniePreviewEngine'
 
 interface Props {
   onTryGenie: () => void
@@ -30,6 +31,8 @@ interface ChatEntry {
   id: string
   role: 'user' | 'assistant'
   text: string
+  mode?: PreviewTurnMode
+  validationError?: string
   results?: ShowcaseDish[]
   pairSummary?: {
     itemNames: string[]
@@ -104,7 +107,7 @@ export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMo
     })
   }
 
-  const runPrompt = (rawText: string) => {
+  const runPrompt = (rawText: string, forceMode?: 'fresh' | 'follow-up') => {
     const trimmed = rawText.trim()
     if (!trimmed) {
       setInputError('Enter a craving, budget, or dietary preference to filter the preview catalogue.')
@@ -122,22 +125,36 @@ export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMo
     timerRef.current = window.setTimeout(() => {
       if (seq !== reqSeqRef.current) return
       try {
-        const out = runPreviewQuery(trimmed, prefs, lastResults, SHOWCASE_CATALOG)
+        const out = runPreviewQuery(trimmed, prefs, lastResults, SHOWCASE_CATALOG, forceMode ? { forceMode } : undefined)
         if (seq !== reqSeqRef.current) return
-        setPrefs(out.preferences)
-        setLastResults(out.results)
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: 'assistant',
-            text: out.reply,
-            results: out.results,
-            pairSummary: out.pairSummary,
-            highlightedDishId: out.highlightedDishId,
-            isEmpty: out.isEmpty,
-          },
-        ])
+        if (out.mode === 'validation-error') {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `val-${Date.now()}`,
+              role: 'assistant',
+              text: out.reply,
+              mode: 'validation-error',
+              validationError: out.validationError,
+            },
+          ])
+        } else {
+          setPrefs(out.preferences)
+          setLastResults(out.results)
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: 'assistant',
+              text: out.reply,
+              mode: out.mode,
+              results: out.results,
+              pairSummary: out.pairSummary,
+              highlightedDishId: out.highlightedDishId,
+              isEmpty: out.isEmpty,
+            },
+          ])
+        }
       } catch {
         if (seq !== reqSeqRef.current) return
         setMessages((prev) => [
@@ -340,7 +357,23 @@ export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMo
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="max-w-[94%] rounded-2xl rounded-bl-sm bg-[#EAF2EC] border border-[#103B30]/10 px-4 py-2.5 text-[13px] leading-relaxed text-[#171B17]">
+                <div
+                  className={`max-w-[94%] rounded-2xl rounded-bl-sm border px-4 py-2.5 text-[13px] leading-relaxed ${
+                    msg.mode === 'validation-error'
+                      ? 'bg-[#FFF3E4] border-[#C84608]/35 text-[#7C2D05]'
+                      : 'bg-[#EAF2EC] border-[#103B30]/10 text-[#171B17]'
+                  }`}
+                >
+                  {msg.mode === 'fresh' && (
+                    <span className="mr-1.5 inline-block rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#103B30] border border-[#103B30]/15 align-middle">
+                      New search
+                    </span>
+                  )}
+                  {msg.mode === 'follow-up' && (
+                    <span className="mr-1.5 inline-block rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#103B30] border border-[#103B30]/15 align-middle">
+                      Refined
+                    </span>
+                  )}
                   {msg.text}
                 </div>
 
@@ -503,18 +536,22 @@ export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMo
         <div ref={streamEndRef} />
       </div>
 
-      {/* Suggested prompts */}
+      {/* Suggested prompts (clearly indicate fresh searches vs follow-up refinements) */}
       <div className="px-4 sm:px-5 pt-2.5 pb-2 border-t border-[#E5E2DA] bg-[#FAF9F5]">
         <div className="flex items-center gap-1.5 overflow-x-auto tg-snap-row pb-1">
-          {SHOWCASE_SUGGESTED_PROMPTS.map((sample) => (
+          {SHOWCASE_SUGGESTED_PROMPT_ITEMS.map((sample) => (
             <button
-              key={sample}
+              key={sample.text}
               type="button"
-              onClick={() => runPrompt(sample)}
+              onClick={() => runPrompt(sample.text, sample.kind)}
               disabled={loading}
-              className="shrink-0 snap-start min-h-[34px] rounded-full border border-[#E5E2DA] bg-white px-3 py-1 text-[11.5px] font-semibold text-[#171B17] hover:border-[#103B30]/45 hover:bg-[#EAF2EC]/55 transition"
+              title={sample.kind === 'fresh' ? 'Starts a fresh search (keeps allergen exclusions)' : 'Refines the current search results'}
+              className="shrink-0 snap-start min-h-[34px] rounded-full border border-[#E5E2DA] bg-white px-3 py-1 text-[11.5px] font-semibold text-[#171B17] hover:border-[#103B30]/45 hover:bg-[#EAF2EC]/55 transition inline-flex items-center gap-1.5"
             >
-              {sample}
+              <span>{sample.text}</span>
+              <span className="text-[9.5px] font-bold uppercase tracking-wide text-[#5A5F57]">
+                {sample.kind === 'fresh' ? 'New' : 'Refine'}
+              </span>
             </button>
           ))}
         </div>
@@ -566,7 +603,7 @@ export default function ConversationDemo({ onTryGenie, onAskInLiveApp, reducedMo
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A5F57]">
           <span className="inline-flex items-center gap-1">
             <Info className="h-3 w-3 shrink-0 text-[#103B30]" aria-hidden="true" />
-            Deterministic catalogue preview · No live LLM or cart writes
+            Deterministic catalogue preview · No live LLM or cart writes. Allergen tags are illustrative metadata — always confirm with the restaurant.
           </span>
           <button
             type="button"

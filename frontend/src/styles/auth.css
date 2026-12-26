@@ -1,7 +1,7 @@
 /* Scoped lightweight styles for /login and /signup — keeps auth routes fast (no landing CSS/GSAP) */
 .tg-auth-shell {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  background-color: #FFF9EF;
+  background-color: #FAF9F5;
   color: #171B17;
 }
 
@@ -13,6 +13,23 @@
   font-family: 'Playfair Display', Georgia, serif;
   font-style: italic;
   font-weight: 600;
+}
+
+.tg-auth-field {
+  box-sizing: border-box;
+  height: 2.5rem;
+  line-height: 1.25;
+  vertical-align: top;
+}
+
+/* Subtle editorial grid matching the light landing hero (zero image cost) */
+.tg-auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(16, 59, 48, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 59, 48, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 95%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 95%);
 }
 
 @keyframes tg-auth-fade {
@@ -27,11 +44,11 @@
 }
 
 .tg-auth-enter {
-  animation: tg-auth-fade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tg-auth-fade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tg-auth-visual-enter {
-  animation: tg-auth-fade 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tg-auth-fade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

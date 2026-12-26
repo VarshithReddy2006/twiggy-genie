@@ -6,6 +6,15 @@ import type { Diet, UserProfile } from '../types'
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
 const ALLERGENS = ['dairy', 'egg', 'gluten', 'peanut', 'shellfish', 'soy', 'tree_nut']
 
+const CITY_DEFAULT_ADDR: Record<string, string> = {
+  Bengaluru: 'MG Road, Bengaluru',
+  Mumbai: 'Bandra West, Mumbai',
+  Delhi: 'Connaught Place, New Delhi',
+  Hyderabad: 'Banjara Hills, Hyderabad',
+  Chennai: 'T. Nagar, Chennai',
+  Pune: 'Koregaon Park, Pune',
+}
+
 interface Props {
   user: UserProfile
   onClose: () => void
@@ -66,8 +75,16 @@ export default function ProfileModal({ user, onClose, onUpdated }: Props) {
               <label className="block text-xs font-semibold text-slate-600 mb-1">City</label>
               <select
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+                onChange={(e) => {
+                  const next = e.target.value
+                  const oldDefault = CITY_DEFAULT_ADDR[city]
+                  setCity(next)
+                  // Keep delivery address aligned when switching city from a default address
+                  if (!address.trim() || address.trim() === oldDefault) {
+                    setAddress(CITY_DEFAULT_ADDR[next] || next)
+                  }
+                }}
+                className="w-full rounded-xl border border-[#E6E7E0] px-3 py-2 text-sm bg-white text-[#172B23]"
               >
                 {CITIES.map((c) => (
                   <option key={c}>{c}</option>
@@ -77,12 +94,15 @@ export default function ProfileModal({ user, onClose, onUpdated }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Delivery Address</label>
+            <label className="block text-xs font-semibold text-[#172B23] mb-1">Delivery Address</label>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-[#E6E7E0] px-3 py-2 text-sm text-[#172B23]"
             />
+            <p className="mt-1 text-[11px] text-[#657169]">
+              Must match your selected delivery city ({city}).
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -112,8 +132,8 @@ export default function ProfileModal({ user, onClose, onUpdated }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              Blocked Allergens (enforced strictly in code)
+            <label className="block text-xs font-semibold text-[#172B23] mb-1.5">
+              Blocked Allergens (catalogue metadata filter)
             </label>
             <div className="flex flex-wrap gap-1.5">
               {ALLERGENS.map((a) => (

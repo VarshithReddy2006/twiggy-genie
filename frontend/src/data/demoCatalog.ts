@@ -201,7 +201,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 4.9,
     "restaurantRating": 4.6,
     "image": "/food/medu-vada.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D2556",
@@ -297,7 +297,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 4.9,
     "restaurantRating": 4.7,
     "image": "/food/idli-sambar.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D1367",
@@ -443,7 +443,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 3.6,
     "restaurantRating": 4.6,
     "image": "/food/rava-upma.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D2110",
@@ -509,7 +509,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 4.7,
     "restaurantRating": 4.6,
     "image": "/food/idli-sambar.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D0018",
@@ -666,7 +666,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 3.8,
     "restaurantRating": 4.7,
     "image": "/food/rava-upma.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D0005",
@@ -688,7 +688,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 3.2,
     "restaurantRating": 4.7,
     "image": "/food/idli-sambar.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D0007",
@@ -710,7 +710,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 4.8,
     "restaurantRating": 4.7,
     "image": "/food/medu-vada.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D0009",
@@ -735,7 +735,7 @@ export const SHOWCASE_CATALOG: ShowcaseDish[] = [
     "dishRating": 3.3,
     "restaurantRating": 4.7,
     "image": "/food/rava-upma.webp",
-    "imageKind": "catalog-photo"
+    "imageKind": "ai-illustrative"
   },
   {
     "dishId": "D0772",

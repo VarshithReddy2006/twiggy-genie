@@ -3,6 +3,7 @@ import { AlertCircle, ChevronDown, ChevronUp, Clock, MapPin, Plus, Star, Utensil
 import type { DiscoveryMenuPreview, RestaurantResultItem } from '../../types'
 import { api } from '../../api'
 import FoodImage from './FoodImage'
+import { upgradeToCardAsset } from '../../utils/foodImageMap'
 import { DietMark } from './FoodSuggestionItem'
 import RestaurantPriceBreakdown from './RestaurantPriceBreakdown'
 import RestaurantRecommendationBadge from './RestaurantRecommendationBadge'
@@ -63,8 +64,8 @@ export default function RestaurantResultItemCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-white p-3 transition ${
-        selectedForCompare ? 'border-orange-400 ring-1 ring-orange-200' : 'border-slate-200 hover:border-orange-200'
+      className={`rounded-2xl border bg-white p-3.5 transition-all duration-150 ${
+        selectedForCompare ? 'border-[#103B30] ring-1 ring-[#103B30]/20' : 'border-[#E6E7E0] hover:border-[#103B30]/35 hover:shadow-[0_8px_22px_-16px_rgba(16,59,48,0.18)]'
       }`}
       data-testid="restaurant-result-card"
       data-restaurant-id={item.restaurant_id}
@@ -75,7 +76,7 @@ export default function RestaurantResultItemCard({
           <FoodImage
             image={{
               image_type: (item.image_type as any) || 'placeholder',
-              image_url: item.image_url,
+              image_url: upgradeToCardAsset(item.image_url),
               srcset: [],
               image_alt: item.image_alt || item.dish_name,
               icon: item.image_icon,
@@ -140,15 +141,17 @@ export default function RestaurantResultItemCard({
             )}
           </div>
 
-          {/* Badges + factual reason */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {item.badges.slice(0, 2).map((b) => (
-              <RestaurantRecommendationBadge key={b} label={b} />
-            ))}
-            {item.recommendation_reason && (
-              <span className="text-[11px] text-slate-500">{item.recommendation_reason}</span>
-            )}
-          </div>
+          {/* Max 1 grounded recommendation label + factual reason */}
+          {(item.badges.length > 0 || item.recommendation_reason) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {item.badges.slice(0, 1).map((b) => (
+                <RestaurantRecommendationBadge key={b} label={b} />
+              ))}
+              {item.recommendation_reason && (
+                <span className="text-[11px] text-[#657169]">{item.recommendation_reason}</span>
+              )}
+            </div>
+          )}
 
           {/* Cart conflict notice (never silently clear cart) */}
           {item.cart_conflict && item.cart_conflict_restaurant_name && (
@@ -201,7 +204,7 @@ export default function RestaurantResultItemCard({
               onClick={() => handleAddDish(item.dish_id, item.dish_name)}
               data-testid="restaurant-add-btn"
               aria-label={`Add ${item.dish_name} from ${item.restaurant_name} to cart`}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-orange-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-orange-700 disabled:opacity-50 transition"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#C84608] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#A93805] disabled:opacity-50 transition"
             >
               <Plus className="h-3.5 w-3.5" />
               {adding === item.dish_id ? 'Adding…' : 'Add'}

@@ -110,10 +110,13 @@ export default function CapabilitiesSection({ reducedMotion, onTryGenie }: Props
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-6 space-y-4">
                 <h3 className="tg-font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171B17]">
-                  Safety and budget enforced in code.
+                  Dietary and budget filters in code.
                 </h3>
                 <p className="text-[15px] leading-relaxed text-[#5A5F57] max-w-[48ch]">
-                  Every search, menu lookup, and cart addition checks your dietary rules, 7 allergens, open hours, and total budget (delivery fee included) before ranking.
+                  Every search, menu lookup, and cart addition checks your dietary rules, 7 allergen tags, open hours, and total budget (delivery fee included) before ranking.
+                </p>
+                <p className="text-xs leading-relaxed text-[#5A5F57] max-w-[52ch]">
+                  Limitation: catalogue allergen tags are illustrative metadata for this hackathon prototype, not a substitute for verifying ingredients directly with a restaurant.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {['Veg · Jain · Egg · Non-Veg', '7 allergen blocks', 'Fee-inclusive budgets', 'Closed kitchen guard'].map((item) => (
@@ -132,7 +135,7 @@ export default function CapabilitiesSection({ reducedMotion, onTryGenie }: Props
               </div>
               <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E2DA] p-5 space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[#171B17]">Sample profile check</span>
+                  <span className="text-[#171B17]">Illustrative profile check (static example)</span>
                   <span className="text-[#103B30]">Ananya · Veg · No peanut</span>
                 </div>
                 <div className="rounded-xl bg-[#EAF2EC] p-3 text-xs text-[#103B30]">

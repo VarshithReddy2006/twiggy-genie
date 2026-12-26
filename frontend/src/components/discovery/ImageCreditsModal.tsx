@@ -76,7 +76,8 @@ export default function ImageCreditsModal({ open, onClose }: Props) {
               Image Credits & Licenses
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Food photographs are representative images reused under Creative Commons / Public Domain licenses from Wikimedia Commons.
+              Selected hero and landing gallery dishes use original AI-generated illustrative photography (labeled accordingly).
+              Other food photographs are representative images reused under Creative Commons / Public Domain licenses from Wikimedia Commons.
               Modified adaptations (cropped to 4:3, resized, converted to WebP) are credited below.
             </p>
           </div>
