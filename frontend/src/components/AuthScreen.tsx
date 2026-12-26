@@ -1,24 +1,67 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Loader2, RefreshCw, ShieldCheck, Sparkles, Terminal, UtensilsCrossed, WifiOff } from 'lucide-react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Clock,
+  Eye,
+  EyeOff,
+  Loader2,
+  RefreshCw,
+  Star,
+  WifiOff,
+} from 'lucide-react'
+import '../styles/auth.css'
 import { ApiError, api, checkBackendHealth, setStoredToken } from '../api'
+import { peekPendingPrompt } from '../hooks/useLandingIntent'
 import type { Diet, UserProfile } from '../types'
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']
 const ALLERGENS = ['dairy', 'egg', 'gluten', 'peanut', 'shellfish', 'soy', 'tree_nut']
-const DEMO_LOGINS = [
-  { email: 'demo.veg@twiggy.local', label: 'Ananya · Veg · No Peanut', city: 'Bengaluru', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  { email: 'demo.jain@twiggy.local', label: 'Rohan · Jain · Strict', city: 'Mumbai', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { email: 'demo.nonveg@twiggy.local', label: 'Karthik · Non-Veg · No Shellfish', city: 'Chennai', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+
+// Verified against backend/app/seed.py (credentials are never rendered in the DOM)
+const DEMO_PROFILES = [
+  {
+    email: 'demo.veg@twiggy.local',
+    initial: 'A',
+    name: 'Ananya',
+    summary: 'Vegetarian · No peanut · Bengaluru',
+    avatarCls: 'bg-[#DDEFE4] text-[#103B30]',
+  },
+  {
+    email: 'demo.jain@twiggy.local',
+    initial: 'R',
+    name: 'Rohan',
+    summary: 'Jain · Mumbai',
+    avatarCls: 'bg-[#FCEAC2] text-[#6B4A00]',
+  },
+  {
+    email: 'demo.nonveg@twiggy.local',
+    initial: 'K',
+    name: 'Karthik',
+    summary: 'Non-Veg · No shellfish · Chennai',
+    avatarCls: 'bg-[#FBE2D4] text-[#8F2E02]',
+  },
 ]
 
 interface Props {
+  initialMode?: 'login' | 'signup'
+  onModeChange?: (mode: 'login' | 'signup') => void
+  onNavigateHome?: () => void
+  onNavigatePreview?: () => void
   onAuthed: (user: UserProfile) => void
 }
 
-export default function AuthScreen({ onAuthed }: Props) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+export default function AuthScreen({
+  initialMode = 'login',
+  onModeChange,
+  onNavigateHome,
+  onNavigatePreview,
+  onAuthed,
+}: Props) {
+  const [mode, setMode] = useState<'login' | 'signup'>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
   const [city, setCity] = useState('Bengaluru')
   const [diet, setDiet] = useState<Diet>('veg')
@@ -27,15 +70,34 @@ export default function AuthScreen({ onAuthed }: Props) {
   const [error, setError] = useState('')
   const [errorKind, setErrorKind] = useState<'auth' | 'connection' | null>(null)
   const [loading, setLoading] = useState(false)
-  const [serverState, setServerState] = useState<'checking' | 'ready' | 'waking'>('checking')
+  const [activeDemo, setActiveDemo] = useState<string | null>(null)
+  const [serverState, setServerState] = useState<'checking' | 'ready' | 'unavailable'>('checking')
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
   const lastHealthReqRef = useRef(0)
+
+  const nameId = useId()
+  const emailId = useId()
+  const passwordId = useId()
+  const cityId = useId()
+  const dietId = useId()
+  const budgetId = useId()
+
+  useEffect(() => {
+    setMode(initialMode)
+    setError('')
+    setErrorKind(null)
+  }, [initialMode])
+
+  useEffect(() => {
+    setPendingPrompt(peekPendingPrompt())
+  }, [])
 
   const runHealthCheck = useCallback(async () => {
     const reqId = ++lastHealthReqRef.current
     setServerState('checking')
-    const ok = await checkBackendHealth({ maxAttempts: 3, timeoutMs: 12000 })
+    const ok = await checkBackendHealth({ maxAttempts: 2, timeoutMs: 8000 })
     if (reqId !== lastHealthReqRef.current) return
-    setServerState(ok ? 'ready' : 'waking')
+    setServerState(ok ? 'ready' : 'unavailable')
   }, [])
 
   useEffect(() => {
@@ -45,12 +107,19 @@ export default function AuthScreen({ onAuthed }: Props) {
     }
   }, [runHealthCheck])
 
+  const switchMode = (next: 'login' | 'signup') => {
+    setMode(next)
+    setError('')
+    setErrorKind(null)
+    onModeChange?.(next)
+  }
+
   const formatAuthError = (err: unknown, fallback: string) => {
     if (err instanceof ApiError) {
       if (err.kind === 'unavailable' || err.kind === 'network' || err.kind === 'timeout') {
         setErrorKind('connection')
-        setServerState('waking')
-        return 'Backend is waking up or temporarily unreachable. Wait a few seconds and click Retry.'
+        setServerState('unavailable')
+        return 'Authentication service is temporarily unreachable. Please retry in a moment.'
       }
       setErrorKind('auth')
       return err.message || fallback
@@ -64,280 +133,574 @@ export default function AuthScreen({ onAuthed }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (loading) return
     setError('')
     setErrorKind(null)
     setLoading(true)
+    setActiveDemo(null)
     try {
       const res =
         mode === 'login'
-          ? await api.login(email, password)
-          : await api.signup({ email, password, name: name || 'Twiggy Diner', city, diet, allergens, budget })
+          ? await api.login(email.trim(), password)
+          : await api.signup({
+              email: email.trim(),
+              password,
+              name: name.trim() || 'Twiggy Diner',
+              city,
+              diet,
+              allergens,
+              budget,
+            })
       setServerState('ready')
       setStoredToken(res.token)
       onAuthed(res.user)
     } catch (err: unknown) {
-      setError(formatAuthError(err, 'Invalid email or password. Please check your credentials.'))
+      setError(
+        formatAuthError(
+          err,
+          mode === 'login'
+            ? 'Invalid email or password. Please check your credentials.'
+            : 'Could not create account. Please verify your details.',
+        ),
+      )
     } finally {
       setLoading(false)
     }
   }
 
   async function handleDemo(demoEmail: string) {
+    if (loading) return
     setError('')
     setErrorKind(null)
     setLoading(true)
+    setActiveDemo(demoEmail)
     try {
       const res = await api.login(demoEmail, 'DemoPass123!')
       setServerState('ready')
       setStoredToken(res.token)
       onAuthed(res.user)
     } catch (err: unknown) {
-      setError(formatAuthError(err, 'Demo login failed'))
+      setError(formatAuthError(err, 'Demo login could not be completed right now.'))
     } finally {
       setLoading(false)
+      setActiveDemo(null)
     }
   }
 
+  const goHome = (e: React.MouseEvent) => {
+    e.preventDefault()
+    if (onNavigateHome) onNavigateHome()
+    else window.location.assign('/')
+  }
+
+  const goPreview = (e: React.MouseEvent) => {
+    e.preventDefault()
+    if (onNavigatePreview) onNavigatePreview()
+    else window.location.assign('/#meet-genie')
+  }
+
   return (
-    <div className="min-h-screen bg-[#FFFBF7] flex items-center justify-center p-4">
-      <div className="w-full max-w-5xl grid md:grid-cols-2 bg-white rounded-3xl shadow-xl shadow-orange-100/70 border border-orange-100 overflow-hidden">
-        {/* Left Hero */}
-        <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-orange-950 text-white p-8 md:p-10 flex flex-col justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 bg-orange-500/20 border border-orange-400/30 text-orange-300 px-3 py-1 rounded-full text-xs font-semibold mb-6">
-              <UtensilsCrossed className="w-3.5 h-3.5" />
-              India AI Open · AI Engineer (Build)
-            </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
-              Twiggy <span className="text-orange-400">Genie</span>
-            </h1>
-            <p className="mt-3 text-slate-300 text-sm leading-relaxed">
-              Order food naturally from any MCP-capable assistant or right here in chat—with{' '}
-              <span className="text-white font-semibold">code-level safety guardrails</span> on every diet, allergen,
-              budget, and restaurant prompt injection.
-            </p>
-
-            <div className="mt-8 space-y-3">
-              {[
-                { icon: ShieldCheck, title: 'Zero-Bypass Guardrails', desc: 'Allergens, diets & closed kitchens blocked in code' },
-                { icon: Terminal, title: 'Remote Streamable HTTP MCP', desc: '8 typed tools live at /mcp with Bearer JWT auth' },
-                { icon: Sparkles, title: 'Live Trace & Order Tracking', desc: 'See tool calls, confirmations & SSE status updates' },
-              ].map((f) => (
-                <div key={f.title} className="flex items-start gap-3">
-                  <div className="p-2 rounded-xl bg-white/10 text-orange-300">
-                    <f.icon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold">{f.title}</div>
-                    <div className="text-xs text-slate-400">{f.desc}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-8 pt-6 border-t border-white/10">
-            <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-              One-Click Demo Profiles
-            </div>
-            <div className="space-y-2">
-              {DEMO_LOGINS.map((d) => (
-                <button
-                  key={d.email}
-                  disabled={loading}
-                  onClick={() => handleDemo(d.email)}
-                  className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center justify-between text-xs"
-                >
-                  <span className="font-semibold text-white">{d.label}</span>
-                  <span className="text-orange-300">{d.city} →</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Form */}
-        <div className="p-8 md:p-10 flex flex-col justify-center">
-          <div className="flex gap-2 bg-slate-100 p-1 rounded-xl mb-6">
-            {(['login', 'signup'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => {
-                  setMode(tab)
-                  setError('')
-                }}
-                className={`flex-1 py-2 text-sm font-semibold rounded-lg transition ${
-                  mode === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                }`}
+    <div className="tg-auth-shell min-h-screen lg:grid lg:grid-cols-[minmax(0,45%)_minmax(0,55%)]">
+      {/* LEFT — Clean spacious authentication column */}
+      <div className="flex flex-col min-h-screen lg:min-h-0 px-5 sm:px-10 lg:px-14 xl:px-16 py-6 sm:py-8">
+        {/* Minimal top bar: Brand + Back to home */}
+        <header className="flex items-center justify-between gap-4">
+          <a
+            href="/"
+            onClick={goHome}
+            className="inline-flex items-center gap-2.5 group rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C84608]"
+            aria-label="Twiggy Genie Home"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F65D0A] text-white shadow-[0_8px_20px_-10px_rgba(246,93,10,0.6)] transition-transform duration-200 group-hover:rotate-[-5deg]">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {tab === 'login' ? 'Log In' : 'Create Account'}
-              </button>
-            ))}
-          </div>
+                <path d="M4 13a8 8 0 0 1 16 0" />
+                <path d="M2 13h20" />
+                <path d="M12 5V3" />
+                <path d="M6 17h12" />
+              </svg>
+            </span>
+            <span className="tg-auth-display text-lg font-extrabold tracking-tight text-[#171B17]">
+              Twiggy <span className="text-[#C84608]">Genie</span>
+            </span>
+          </a>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === 'signup' && (
+          <a
+            href="/"
+            onClick={goHome}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4A504A] hover:text-[#103B30] transition rounded-lg py-1 px-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C84608]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to home</span>
+          </a>
+        </header>
+
+        {/* Centered form container */}
+        <main className="flex-1 flex flex-col justify-center w-full max-w-[420px] mx-auto py-5 sm:py-6">
+          <div key={mode} className="tg-auth-enter">
+            {/* Heading */}
+            <div>
+              <h1 className="tg-auth-display text-[2rem] sm:text-[2.35rem] font-extrabold tracking-[-0.03em] leading-[1.06] text-[#171B17]">
+                {mode === 'login' ? 'Welcome back.' : 'Meet your new food companion.'}
+              </h1>
+              <p className="mt-2.5 text-[15px] leading-relaxed text-[#4F544E]">
+                {mode === 'login'
+                  ? 'Your next favourite meal is waiting.'
+                  : 'Create an account and discover food your way.'}
+              </p>
+            </div>
+
+            {/* Optional safe pending-prompt banner (plain text, never auto-executed) */}
+            {pendingPrompt && (
+              <div
+                className="mt-5 rounded-2xl border border-[#F6C453]/65 bg-[#FCEAC2]/45 px-4 py-3 text-xs text-[#171B17]"
+                data-testid="auth-pending-prompt"
+              >
+                <div className="font-bold text-[#103B30]">
+                  Continue your request after signing in.
+                </div>
+                <p className="mt-1 text-[#3E433E] break-words">“{pendingPrompt}”</p>
+              </div>
+            )}
+
+            {/* Auth Form */}
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate={false}>
+              {mode === 'signup' && (
+                <div>
+                  <label htmlFor={nameId} className="block text-[13px] font-semibold text-[#171B17] mb-1.5">
+                    Full name
+                  </label>
+                  <input
+                    id={nameId}
+                    type="text"
+                    required
+                    autoComplete="name"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full h-11 rounded-xl border border-[#171B17]/15 bg-white px-3.5 text-sm text-[#171B17] placeholder:text-[#686E68] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15 transition duration-150"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <label htmlFor={emailId} className="block text-[13px] font-semibold text-[#171B17] mb-1.5">
+                  Email address
+                </label>
                 <input
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  placeholder="Varshith Reddy"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  id={emailId}
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-[#171B17]/15 bg-white px-3.5 text-sm text-[#171B17] placeholder:text-[#686E68] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15 transition duration-150"
                 />
               </div>
-            )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                placeholder="Min 6 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-
-            {mode === 'signup' && (
-              <>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">City</label>
-                    <select
-                      className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                    >
-                      {CITIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Diet</label>
-                    <select
-                      className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      value={diet}
-                      onChange={(e) => setDiet(e.target.value as Diet)}
-                    >
-                      <option value="veg">Veg</option>
-                      <option value="jain">Jain</option>
-                      <option value="eggetarian">Eggetarian</option>
-                      <option value="nonveg">Non-Veg</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Budget (₹)</label>
-                    <input
-                      type="number"
-                      min={50}
-                      className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500"
-                      value={budget}
-                      onChange={(e) => setBudget(Number(e.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Allergens to Block</label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGENS.map((a) => (
-                      <button
-                        type="button"
-                        key={a}
-                        onClick={() => toggleAllergen(a)}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition capitalize ${
-                          allergens.includes(a)
-                            ? 'bg-red-50 border-red-300 text-red-700'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {a.replace('_', ' ')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {serverState === 'checking' && (
-              <div
-                className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
-                data-testid="server-status-checking"
-              >
-                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                <span>Connecting to server… if idle, wake-up can take ~30 seconds.</span>
-              </div>
-            )}
-
-            {serverState === 'waking' && (
-              <div
-                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900"
-                data-testid="server-status-waking"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <WifiOff className="h-3.5 w-3.5 shrink-0" />
-                  Server is waking up or unreachable right now.
-                </span>
-                <button
-                  type="button"
-                  onClick={runHealthCheck}
-                  data-testid="server-retry-btn"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
-                >
-                  <RefreshCw className="h-3 w-3" /> Retry
-                </button>
-              </div>
-            )}
-
-            {error && (
-              <div
-                className={`p-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
-                  errorKind === 'connection'
-                    ? 'bg-amber-50 border-amber-200 text-amber-900'
-                    : 'bg-red-50 border-red-200 text-red-700'
-                }`}
-                data-testid="auth-error"
-                data-error-kind={errorKind || 'auth'}
-              >
-                <span>{error}</span>
-                {errorKind === 'connection' && (
+              <div>
+                <label htmlFor={passwordId} className="block text-[13px] font-semibold text-[#171B17] mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id={passwordId}
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    placeholder="Minimum 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full h-11 rounded-xl border border-[#171B17]/15 bg-white pl-3.5 pr-11 text-sm text-[#171B17] placeholder:text-[#686E68] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15 transition duration-150"
+                  />
                   <button
                     type="button"
-                    onClick={runHealthCheck}
-                    className="shrink-0 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    data-testid="toggle-password-visibility"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#4F544E] hover:text-[#171B17] hover:bg-[#171B17]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C84608] transition"
                   >
-                    Retry
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
-                )}
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-60 text-white font-semibold text-sm transition shadow-sm"
+              {mode === 'signup' && (
+                <div className="space-y-3.5 pt-1">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label htmlFor={cityId} className="block text-[12px] font-semibold text-[#171B17] mb-1">
+                        City
+                      </label>
+                      <select
+                        id={cityId}
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full h-10 rounded-xl border border-[#171B17]/15 bg-white px-2 text-xs font-medium text-[#171B17] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15"
+                      >
+                        {CITIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={dietId} className="block text-[12px] font-semibold text-[#171B17] mb-1">
+                        Diet
+                      </label>
+                      <select
+                        id={dietId}
+                        value={diet}
+                        onChange={(e) => setDiet(e.target.value as Diet)}
+                        className="w-full h-10 rounded-xl border border-[#171B17]/15 bg-white px-2 text-xs font-medium text-[#171B17] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15"
+                      >
+                        <option value="veg">Veg</option>
+                        <option value="jain">Jain</option>
+                        <option value="eggetarian">Eggetarian</option>
+                        <option value="nonveg">Non-Veg</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={budgetId} className="block text-[12px] font-semibold text-[#171B17] mb-1">
+                        Budget (₹)
+                      </label>
+                      <input
+                        id={budgetId}
+                        type="number"
+                        min={50}
+                        step={50}
+                        value={budget}
+                        onChange={(e) => setBudget(Number(e.target.value))}
+                        className="w-full h-10 rounded-xl border border-[#171B17]/15 bg-white px-2.5 text-xs font-medium tabular-nums text-[#171B17] focus:outline-none focus:border-[#103B30] focus:ring-2 focus:ring-[#103B30]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <fieldset>
+                    <legend className="text-[12px] font-semibold text-[#171B17] mb-1.5">
+                      Allergens to block <span className="font-normal text-[#4F544E]">(optional)</span>
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ALLERGENS.map((a) => {
+                        const selected = allergens.includes(a)
+                        return (
+                          <button
+                            type="button"
+                            key={a}
+                            aria-pressed={selected}
+                            onClick={() => toggleAllergen(a)}
+                            className={`px-2.5 py-1 min-h-[30px] rounded-full text-xs font-medium border transition capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C84608] ${
+                              selected
+                                ? 'bg-[#103B30] border-[#103B30] text-[#FFF7E9]'
+                                : 'bg-white border-[#171B17]/14 text-[#313630] hover:border-[#103B30]/45'
+                            }`}
+                          >
+                            {a.replace('_', ' ')}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              )}
+
+              {/* Form error message (only after an auth/validation error) */}
+              {error && (
+                <div
+                  role="alert"
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+                    errorKind === 'connection'
+                      ? 'bg-[#FCEAC2]/45 border-[#D19E2B]/40 text-[#5C3D00]'
+                      : 'bg-red-50 border-red-200 text-red-800'
+                  }`}
+                  data-testid="auth-error"
+                  data-error-kind={errorKind || 'auth'}
+                >
+                  <span>{error}</span>
+                  {errorKind === 'connection' && (
+                    <button
+                      type="button"
+                      onClick={runHealthCheck}
+                      className="shrink-0 rounded-lg border border-[#D19E2B]/50 bg-white px-2.5 py-1 text-[11px] font-bold text-[#5C3D00] hover:bg-[#FCEAC2]/60"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                data-testid="auth-submit-btn"
+                className="w-full h-12 rounded-xl bg-[#C84608] hover:bg-[#A93805] disabled:opacity-65 text-white font-bold text-sm tracking-tight shadow-[0_10px_24px_-12px_rgba(200,70,8,0.55)] transition duration-150 inline-flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#103B30]"
+              >
+                {loading && !activeDemo && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                <span>
+                  {loading && !activeDemo
+                    ? mode === 'login'
+                      ? 'Signing in…'
+                      : 'Creating account…'
+                    : mode === 'login'
+                      ? 'Sign in'
+                      : 'Create account'}
+                </span>
+              </button>
+            </form>
+
+            {/* Mode switch link */}
+            <p className="mt-4 text-center text-[13px] text-[#4F544E]">
+              {mode === 'login' ? (
+                <>
+                  New to Twiggy Genie?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    data-testid="switch-to-signup"
+                    className="font-bold text-[#103B30] hover:text-[#C84608] underline underline-offset-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C84608] rounded"
+                  >
+                    Create an account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    data-testid="switch-to-login"
+                    className="font-bold text-[#103B30] hover:text-[#C84608] underline underline-offset-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C84608] rounded"
+                  >
+                    Sign in
+                  </button>
+                </>
+              )}
+            </p>
+
+            {/* Compact Hackathon Demo Access */}
+            <section
+              className="mt-5 pt-5 border-t border-[#171B17]/10"
+              aria-labelledby="demo-profiles-heading"
             >
-              {loading ? 'Please wait...' : mode === 'login' ? 'Sign In to Genie' : 'Create Safe Account'}
-            </button>
-          </form>
-        </div>
+              <div className="flex items-baseline justify-between gap-2 mb-3">
+                <h2
+                  id="demo-profiles-heading"
+                  className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#4F544E]"
+                >
+                  Try a demo profile
+                </h2>
+                <span className="text-[11px] font-medium text-[#686E68]">
+                  Simulated ordering
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {DEMO_PROFILES.map((d) => {
+                  const busy = activeDemo === d.email
+                  return (
+                    <button
+                      key={d.email}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleDemo(d.email)}
+                      data-testid={`demo-login-${d.name.toLowerCase()}`}
+                      className="w-full rounded-xl border border-[#171B17]/12 bg-white hover:border-[#103B30]/45 hover:bg-[#FFFDF9] disabled:opacity-60 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition duration-150 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C84608]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${d.avatarCls}`}
+                          aria-hidden="true"
+                        >
+                          {d.initial}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-bold text-[#171B17] leading-tight">
+                            {d.name}
+                          </div>
+                          <div className="text-[11.5px] text-[#4F544E] truncate mt-0.5">
+                            {d.summary}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[#4F544E] group-hover:text-[#C84608] transition-colors">
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-[#C84608]" aria-hidden="true" />
+                        ) : (
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            {/* Quiet contextual backend status (only surfaces prominently when unreachable) */}
+            <div className="mt-5 min-h-[24px]" aria-live="polite">
+              {serverState === 'checking' && (
+                <p
+                  className="inline-flex items-center gap-1.5 text-[11.5px] text-[#686E68]"
+                  data-testid="server-status-checking"
+                >
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  Checking authentication service…
+                </p>
+              )}
+
+              {serverState === 'ready' && (
+                <p
+                  className="inline-flex items-center gap-1.5 text-[11.5px] text-[#103B30]/85 font-medium"
+                  data-testid="server-status-ready"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#198754]" aria-hidden="true" />
+                  Service ready
+                </p>
+              )}
+
+              {serverState === 'unavailable' && (
+                <div
+                  className="rounded-xl border border-[#171B17]/12 bg-[#FCEAC2]/40 px-3 py-2 text-[11.5px] text-[#4A3300] flex flex-wrap items-center justify-between gap-2"
+                  data-testid="server-status-unavailable"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Authentication service is temporarily unreachable.
+                  </span>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={runHealthCheck}
+                      data-testid="server-retry-btn"
+                      className="inline-flex items-center gap-1 font-bold text-[#103B30] hover:text-[#C84608] transition"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Retry
+                    </button>
+                    <a
+                      href="/#meet-genie"
+                      onClick={goPreview}
+                      className="font-bold text-[#9A3404] hover:underline"
+                    >
+                      Read-only preview →
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
       </div>
+
+      {/* RIGHT — Single calm premium forest-green product visual */}
+      <aside
+        aria-label="Product preview"
+        className="tg-auth-visual-enter relative bg-[#10271F] text-[#FFF7E9] lg:m-4 lg:rounded-[28px] overflow-hidden flex flex-col justify-between p-8 sm:p-10 lg:p-10 xl:p-12 lg:max-h-[calc(100vh-2rem)]"
+      >
+        {/* Subtle studio radial glow */}
+        <div
+          className="pointer-events-none absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full opacity-60"
+          style={{
+            background: 'radial-gradient(circle, rgba(246,196,83,0.16) 0%, transparent 66%)',
+          }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-32 -right-24 h-[520px] w-[520px] rounded-full opacity-55"
+          style={{
+            background: 'radial-gradient(circle, rgba(16,59,48,0.95) 0%, transparent 68%)',
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Visual Headline */}
+        <div className="relative z-10 max-w-[440px]">
+          <p className="text-[11px] font-bold tracking-[0.2em] uppercase text-[#F6C453]">
+            Twiggy Genie
+          </p>
+          <h2 className="tg-auth-display mt-3 text-[1.9rem] sm:text-[2.35rem] xl:text-[2.75rem] font-extrabold tracking-[-0.03em] leading-[1.04] text-[#FFF7E9]">
+            Good food begins with a{' '}
+            <span className="tg-auth-italic text-[#F6C453] font-semibold">conversation.</span>
+          </h2>
+        </div>
+
+        {/* Center Hero Biryani Dish (reused optimized Phase 01 WebP) */}
+        <div className="relative z-10 flex items-center justify-center my-4 lg:my-2 min-h-0 flex-1">
+          <div className="relative w-full max-w-[280px] sm:max-w-[310px] xl:max-w-[340px] aspect-square flex items-center justify-center">
+            <div
+              className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[11%] w-[70%] h-[11%] rounded-[50%]"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(2,8,5,0.8) 0%, rgba(2,8,5,0.28) 54%, transparent 78%)',
+              }}
+              aria-hidden="true"
+            />
+            <img
+              src="/landing/hero/dishes/biryani.webp"
+              alt="Illustrative AI-generated photograph of Hyderabadi dum biryani in a dark ceramic bowl with copper rim"
+              width={900}
+              height={900}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_26px_38px_rgba(2,8,5,0.6)]"
+            />
+          </div>
+        </div>
+
+        {/* Compact Illustrative Static Preview (honestly labelled) */}
+        <div className="relative z-10 max-w-[420px] w-full mx-auto lg:mx-0 space-y-2.5">
+          <div className="flex justify-end">
+            <div className="rounded-2xl rounded-br-sm bg-[#C84608] px-3.5 py-2 text-xs font-semibold text-white">
+              Spicy vegetarian food under ₹300
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#FFF7E9] text-[#171B17] p-3 flex items-center gap-3 shadow-[0_20px_40px_-20px_rgba(0,0,0,0.5)]">
+            <img
+              src="/food/bhel-puri.webp"
+              alt="Bhel Puri"
+              width={52}
+              height={52}
+              loading="lazy"
+              decoding="async"
+              className="h-12 w-12 rounded-xl object-cover shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-bold leading-tight truncate">Bhel Puri</div>
+              <div className="text-[11px] text-[#4F544E] truncate mt-0.5">
+                Urban Junction 109 · Street Food
+              </div>
+              <div className="mt-1 flex items-center gap-2.5 text-[10.5px] font-semibold text-[#313630]">
+                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                  <Star className="h-3 w-3 fill-[#F6C453] text-[#C84608]" aria-hidden="true" />
+                  4.5
+                </span>
+                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                  <Clock className="h-3 w-3 text-[#103B30]" aria-hidden="true" />
+                  ~28m
+                </span>
+                <span className="tabular-nums font-extrabold text-[#171B17]">₹173 total</span>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[10.5px] text-[#DDEFE4]/68 pt-0.5">
+            Example preview · Not a live request. Hero dish image is AI-generated illustrative photography.
+          </p>
+        </div>
+      </aside>
     </div>
   )
 }

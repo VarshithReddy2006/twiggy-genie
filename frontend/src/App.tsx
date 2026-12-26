@@ -36,7 +36,14 @@ import DiscoveryWelcome from './components/discovery/DiscoveryWelcome'
 import ExploreOptionsCard from './components/discovery/ExploreOptionsCard'
 import RestaurantComparison from './components/discovery/RestaurantComparison'
 import RestaurantResults from './components/discovery/RestaurantResults'
-import { consumePendingIntent, savePendingIntent } from './hooks/useLandingIntent'
+import {
+  clearPendingIntent,
+  clearPendingPrompt,
+  consumePendingIntent,
+  consumePendingPrompt,
+  savePendingIntent,
+  savePendingPrompt,
+} from './hooks/useLandingIntent'
 import type {
   CartState,
   ChatLanguage,
@@ -131,6 +138,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   const [showDiscovery, setShowDiscovery] = useState(false)
   const [discoveryKey, setDiscoveryKey] = useState(0)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const composerInputRef = useRef<HTMLInputElement>(null)
   const orderStreamsRef = useRef<Record<string, () => void>>({})
   const groupStreamRef = useRef<(() => void) | null>(null)
 
@@ -455,6 +463,15 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
 
   useEffect(() => {
     if (!user) return
+    const pendingPrompt = consumePendingPrompt()
+    if (pendingPrompt) {
+      // Safe handoff: restore into the composer for explicit user review & submission
+      // (never auto-execute potentially consequential or order-related prompts)
+      setInput(pendingPrompt)
+      showToast('Prompt restored — review and tap Send to ask Genie.')
+      window.setTimeout(() => composerInputRef.current?.focus(), 120)
+      return
+    }
     const pending = consumePendingIntent()
     if (!pending) return
     const userId = `u-intent-${Date.now()}`
@@ -533,8 +550,27 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
     navigate('/login')
   }
 
+  function handleLandingSubmitPrompt(prompt: string) {
+    const clean = savePendingPrompt(prompt)
+    if (!clean) return
+    if (user) {
+      // Restore into composer safely for explicit review & submission
+      const restored = consumePendingPrompt()
+      navigate('/app')
+      if (restored) {
+        setInput(restored)
+        showToast('Prompt ready — review and tap Send to ask Genie.')
+        window.setTimeout(() => composerInputRef.current?.focus(), 120)
+      }
+      return
+    }
+    navigate('/login')
+  }
+
   function handleLogout() {
     window.speechSynthesis?.cancel()
+    clearPendingPrompt()
+    clearPendingIntent()
     setStoredToken(null)
     setUser(null)
     setMessages([])
@@ -547,12 +583,13 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   // Public cinematic landing page at "/" — never blocked on backend health or auth booting!
   if (LANDING_ENABLED && pathname === '/') {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#FFFAF3]" />}>
+      <Suspense fallback={<div className="min-h-screen bg-[#10271F]" />}>
         <LandingPage
           isAuthenticated={Boolean(user)}
           onOpenAuth={(m) => navigate(m === 'signup' ? '/signup' : '/login')}
           onOpenApp={() => navigate('/app')}
           onSelectFood={handleLandingSelectFood}
+          onSubmitPrompt={handleLandingSubmitPrompt}
         />
       </Suspense>
     )
@@ -569,6 +606,15 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   if (!user) {
     return (
       <AuthScreen
+        initialMode={pathname === '/signup' ? 'signup' : 'login'}
+        onModeChange={(m) => navigate(m === 'signup' ? '/signup' : '/login')}
+        onNavigateHome={() => navigate('/')}
+        onNavigatePreview={() => {
+          navigate('/')
+          window.setTimeout(() => {
+            document.getElementById('meet-genie')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }, 120)
+        }}
         onAuthed={(u) => {
           setUser(u)
           if (LANDING_ENABLED && (pathname === '/login' || pathname === '/signup' || pathname === '/onboarding')) {
@@ -907,6 +953,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                 </button>
               )}
               <input
+                ref={composerInputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 disabled={sending}
