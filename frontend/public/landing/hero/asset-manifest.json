@@ -1,7 +1,7 @@
 {
-  "phase": "light-theme-production",
-  "updatedAt": "2026-12-25",
-  "note": "Optimized WebP assets actively used by the light-theme landing page and auth experience. Large transparent PNG archives and the unused dark-mode hero-atmosphere backdrop were removed during dead-asset cleanup. Illustrative AI-generated photography is clearly distinguished from catalogue food photos.",
+  "phase": "final-refinement",
+  "updatedAt": "2026-12-26",
+  "note": "Optimized WebP assets actively used by the light-theme landing page, Explore Food editorial gallery, and auth experience. All 12 prioritized Breakfast & Lunch dishes use cohesive AI-generated editorial food photography (warm-ivory daylight studio aesthetic, matte charcoal stoneware) with clear illustrative-imagery disclosures.",
   "dishes": [
     {
       "id": "biryani",
@@ -22,12 +22,13 @@
       "name": "Masala Dosa",
       "files": {
         "desktop": "/landing/hero/dishes/dosa.webp",
-        "thumb": "/food/thumbs/hero-dosa.webp"
+        "card": "/food/cards/masala-dosa.webp",
+        "thumb": "/food/thumbs/masala-dosa.webp"
       },
-      "dimensions": "900x900 / 128x128",
+      "dimensions": "900x900 / 440x330 / 128x128",
       "transparentRequired": true,
       "illustrative": true,
-      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "source": "AI-generated (Nano Banana) + studio card composite + WebP optimization",
       "status": "active"
     },
     {
@@ -35,12 +36,13 @@
       "name": "Paneer Butter Masala",
       "files": {
         "desktop": "/landing/hero/dishes/paneer.webp",
-        "thumb": "/food/thumbs/hero-paneer.webp"
+        "card": "/food/cards/paneer-butter-masala.webp",
+        "thumb": "/food/thumbs/paneer-butter-masala.webp"
       },
-      "dimensions": "900x900 / 128x128",
+      "dimensions": "900x900 / 440x330 / 128x128",
       "transparentRequired": true,
       "illustrative": true,
-      "source": "AI-generated (Nano Banana) + alpha extraction + handle cutout + WebP optimization",
+      "source": "AI-generated (Nano Banana) + studio card composite + WebP optimization",
       "status": "active"
     },
     {
@@ -48,12 +50,13 @@
       "name": "Chole Bhature",
       "files": {
         "desktop": "/landing/hero/dishes/chole.webp",
-        "thumb": "/food/thumbs/hero-chole.webp"
+        "card": "/food/cards/chole-bhature.webp",
+        "thumb": "/food/thumbs/chole-bhature.webp"
       },
-      "dimensions": "900x900 / 128x128",
+      "dimensions": "900x900 / 440x330 / 128x128",
       "transparentRequired": true,
       "illustrative": true,
-      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "source": "AI-generated (Nano Banana) + studio card composite + WebP optimization",
       "status": "active"
     },
     {
@@ -61,27 +64,38 @@
       "name": "Indian Vegetarian Thali",
       "files": {
         "desktop": "/landing/hero/dishes/thali.webp",
-        "thumb": "/food/thumbs/hero-thali.webp"
+        "card": "/food/cards/veg-thali-coastal.webp",
+        "thumb": "/food/thumbs/veg-thali-coastal.webp"
       },
-      "dimensions": "900x900 / 128x128",
+      "dimensions": "900x900 / 440x330 / 128x128",
       "transparentRequired": true,
       "illustrative": true,
-      "source": "AI-generated (Nano Banana) + alpha extraction + WebP optimization",
+      "source": "AI-generated (Nano Banana) + studio card composite + WebP optimization",
       "status": "active"
     }
   ],
+  "editorialGalleryReplacements": [
+    { "id": "idli-sambar", "name": "Idli Sambar", "fixes": "Replaced incorrect medu vada photo with steamed white idlis", "card": "/food/cards/idli-sambar.webp", "thumb": "/food/thumbs/idli-sambar.webp", "full": "/food/idli-sambar.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "medu-vada", "name": "Medu Vada", "card": "/food/cards/medu-vada.webp", "thumb": "/food/thumbs/medu-vada.webp", "full": "/food/medu-vada.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "aloo-paratha", "name": "Aloo Paratha", "card": "/food/cards/aloo-paratha.webp", "thumb": "/food/thumbs/aloo-paratha.webp", "full": "/food/aloo-paratha.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "rava-upma", "name": "Rava Upma", "card": "/food/cards/rava-upma.webp", "thumb": "/food/thumbs/rava-upma.webp", "full": "/food/rava-upma.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "veg-dum-biryani", "name": "Veg Dum Biryani", "note": "Strictly vegetarian depiction (paneer, cauliflower, carrots, peas)", "card": "/food/cards/veg-dum-biryani.webp", "thumb": "/food/thumbs/veg-dum-biryani.webp", "full": "/food/veg-dum-biryani.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "dal-makhani", "name": "Dal Makhani", "card": "/food/cards/dal-makhani.webp", "thumb": "/food/thumbs/dal-makhani.webp", "full": "/food/dal-makhani.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "lemon-rice", "name": "Lemon Rice", "card": "/food/cards/lemon-rice.webp", "thumb": "/food/thumbs/lemon-rice.webp", "full": "/food/lemon-rice.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" },
+    { "id": "quinoa-salad", "name": "Quinoa Salad", "fixes": "Replaced sweet apricot porridge photo with savory tri-color quinoa salad", "card": "/food/cards/quinoa-salad.webp", "thumb": "/food/thumbs/quinoa-salad.webp", "full": "/food/quinoa-salad.webp", "illustrative": true, "source": "AI-generated (Nano Banana) editorial set" }
+  ],
   "ingredients": [
-    { "id": "fried-onion", "file": "/landing/hero/ingredients/fried-onion.webp", "dishes": ["biryani"], "source": "AI-generated (Nano Banana) + alpha extraction" },
-    { "id": "saffron", "file": "/landing/hero/ingredients/saffron.webp", "dishes": ["biryani", "paneer"], "source": "AI-generated (Nano Banana) + alpha extraction" },
-    { "id": "star-anise", "file": "/landing/hero/ingredients/star-anise.webp", "dishes": ["biryani", "thali"], "source": "AI-generated (Nano Banana) + alpha extraction" },
-    { "id": "curry-leaves", "file": "/landing/hero/ingredients/curry-leaves.webp", "dishes": ["dosa", "thali"], "source": "AI-generated (Nano Banana) + shadow strip" },
-    { "id": "cardamom", "file": "/landing/hero/ingredients/cardamom.webp", "dishes": ["biryani"], "source": "Extracted pod from project spices.webp" },
-    { "id": "mint", "file": "/landing/hero/ingredients/mint.webp", "dishes": ["biryani", "thali"], "source": "Project asset + shadow strip" },
-    { "id": "coriander", "file": "/landing/hero/ingredients/coriander.webp", "dishes": ["biryani", "dosa", "paneer", "chole", "thali"], "source": "Project asset + shadow strip" },
-    { "id": "green-chilli", "file": "/landing/hero/ingredients/green-chilli.webp", "dishes": ["dosa", "paneer", "chole"], "source": "Project asset + shadow strip" },
-    { "id": "lemon-wedge", "file": "/landing/hero/ingredients/lemon-wedge.webp", "dishes": ["dosa", "chole", "thali"], "source": "Project asset + shadow strip" },
-    { "id": "onion-ring", "file": "/landing/hero/ingredients/onion-ring.webp", "dishes": ["chole", "thali"], "source": "Project asset + shadow strip + hole clear" },
-    { "id": "spices", "file": "/landing/hero/ingredients/spices.webp", "dishes": ["paneer"], "source": "Project asset + shadow strip" }
+    { "id": "fried-onion", "file": "/landing/hero/ingredients/fried-onion.webp", "dishes": ["biryani"], "maxDim": "200px" },
+    { "id": "saffron", "file": "/landing/hero/ingredients/saffron.webp", "dishes": ["biryani", "paneer"], "maxDim": "200px" },
+    { "id": "star-anise", "file": "/landing/hero/ingredients/star-anise.webp", "dishes": ["biryani", "thali"], "maxDim": "200px" },
+    { "id": "curry-leaves", "file": "/landing/hero/ingredients/curry-leaves.webp", "dishes": ["dosa", "thali"], "maxDim": "200px" },
+    { "id": "cardamom", "file": "/landing/hero/ingredients/cardamom.webp", "dishes": ["biryani"], "maxDim": "106px" },
+    { "id": "mint", "file": "/landing/hero/ingredients/mint.webp", "dishes": ["biryani", "thali"], "maxDim": "200px" },
+    { "id": "coriander", "file": "/landing/hero/ingredients/coriander.webp", "dishes": ["biryani", "dosa", "paneer", "chole", "thali"], "maxDim": "200px" },
+    { "id": "green-chilli", "file": "/landing/hero/ingredients/green-chilli.webp", "dishes": ["dosa", "paneer", "chole"], "maxDim": "200px" },
+    { "id": "lemon-wedge", "file": "/landing/hero/ingredients/lemon-wedge.webp", "dishes": ["dosa", "chole", "thali"], "maxDim": "200px" },
+    { "id": "onion-ring", "file": "/landing/hero/ingredients/onion-ring.webp", "dishes": ["chole", "thali"], "maxDim": "200px" },
+    { "id": "spices", "file": "/landing/hero/ingredients/spices.webp", "dishes": ["paneer"], "maxDim": "200px" }
   ],
   "derivedSets": {
     "recommendationThumbs": { "path": "/food/thumbs/*.webp", "dimensions": "128x128", "count": 51 },

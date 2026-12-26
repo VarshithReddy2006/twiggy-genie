@@ -106,7 +106,7 @@ export default function HeroSection({
       const tl = gsap.timeline({ defaults: { ease: MOTION.easeOut } })
       tl.from(
         plateRef.current,
-        { y: 18, scale: 0.96, opacity: 0.25, duration: 0.55, clearProps: 'transform,opacity' },
+        { y: 12, scale: 0.98, duration: 0.45, clearProps: 'transform' },
         0,
       ).from(
         '.hero-ing-enter',

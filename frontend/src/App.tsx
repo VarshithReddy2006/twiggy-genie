@@ -583,7 +583,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   // Public cinematic landing page at "/" — never blocked on backend health or auth booting!
   if (LANDING_ENABLED && pathname === '/') {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#10271F]" />}>
+      <Suspense fallback={<div className="min-h-screen bg-[#FAF9F5]" />}>
         <LandingPage
           isAuthenticated={Boolean(user)}
           onOpenAuth={(m) => navigate(m === 'signup' ? '/signup' : '/login')}

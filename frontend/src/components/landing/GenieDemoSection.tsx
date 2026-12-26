@@ -22,8 +22,8 @@ const VERIFIED_PIPELINE = [
     detail: 'Runs 8 typed tools over /mcp (plus update_cart_item) authenticated with per-user Bearer JWT tokens.',
   },
   {
-    title: 'Code-level safety filtering',
-    detail: 'Enforces 4 diets, 7 allergens, closed-restaurant blocking and delivery-fee-inclusive budgets in backend code.',
+    title: 'Code-level preference & allergen filtering',
+    detail: 'Filters 4 diets, 7 allergen tags, closed-restaurant status and delivery-fee-inclusive budgets in backend code. Allergen metadata is simulated/illustrative — confirm ingredients directly with restaurants in real-world use.',
   },
   {
     title: 'Recommendation ranking',
@@ -78,7 +78,7 @@ export default function GenieDemoSection({ reducedMotion, onTryGenie, onAskInLiv
 
           <p className="mt-4 inline-flex items-center gap-2 text-xs text-[#5A5F57]">
             <ShieldCheck className="h-4 w-4 text-[#103B30] shrink-0" aria-hidden="true" />
-            <span>Cart, checkout and live LLM chat require sign-in with confirmation.</span>
+            <span>Cart, checkout (simulated), and live LLM chat require sign-in and explicit confirmation.</span>
           </p>
 
           {/* Compact expandable "How Genie works" panel */}
