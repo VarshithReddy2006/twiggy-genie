@@ -1,0 +1,269 @@
+@import './landing-tokens.css';
+
+/* Scoped strictly under .tg-landing so the authenticated app stays untouched */
+.tg-landing {
+  font-family: var(--tg-font-body);
+  background-color: var(--tg-ivory);
+  color: var(--tg-ink);
+  overflow-x: clip;
+  position: relative;
+}
+
+.tg-landing h1,
+.tg-landing h2,
+.tg-landing h3,
+.tg-font-display {
+  font-family: var(--tg-font-display);
+}
+
+.tg-accent-italic {
+  font-family: var(--tg-font-accent);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.tg-container {
+  width: 100%;
+  max-width: var(--tg-max-w);
+  margin-inline: auto;
+  padding-inline: var(--tg-pad-x);
+}
+
+.tg-mask-line {
+  overflow: hidden;
+  display: block;
+}
+
+.tg-mask-line > span {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+/* Primary Pill Buttons (56–60px height) */
+.tg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 58px;
+  padding: 0 2rem;
+  border-radius: 999px;
+  background-color: var(--tg-orange);
+  color: var(--tg-white);
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+  box-shadow: var(--tg-shadow-btn);
+  transition: transform 0.28s var(--tg-ease-out), background-color 0.25s ease, box-shadow 0.28s ease;
+}
+
+.tg-btn-primary:hover {
+  background-color: var(--tg-orange-deep);
+  transform: translateY(-2px);
+}
+
+.tg-btn-primary:hover .tg-btn-arrow {
+  transform: translateX(4px);
+}
+
+.tg-btn-arrow {
+  transition: transform 0.25s var(--tg-ease-out);
+}
+
+.tg-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 58px;
+  padding: 0 1.75rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(32, 32, 30, 0.16);
+  color: var(--tg-ink);
+  font-weight: 600;
+  font-size: 0.96rem;
+  background-color: transparent;
+  transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s var(--tg-ease-out);
+}
+
+.tg-btn-secondary:hover {
+  border-color: var(--tg-forest);
+  background-color: rgba(18, 61, 50, 0.05);
+  transform: translateY(-1px);
+}
+
+.tg-btn-forest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 62px;
+  padding: 0 2.3rem;
+  border-radius: 999px;
+  background-color: var(--tg-forest-dark);
+  color: var(--tg-ivory);
+  font-weight: 700;
+  font-size: 1.02rem;
+  box-shadow: 0 18px 36px -14px rgba(9, 43, 35, 0.45);
+  transition: transform 0.28s var(--tg-ease-out), background-color 0.25s ease;
+}
+
+.tg-btn-forest:hover {
+  background-color: var(--tg-forest);
+  transform: translateY(-3px);
+}
+
+.tg-btn-forest:hover .tg-btn-arrow {
+  transform: translateX(5px);
+}
+
+/* Nav animated underline */
+.tg-nav-link {
+  position: relative;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--tg-ink);
+  padding-block: 0.25rem;
+  transition: color 0.2s ease;
+}
+
+.tg-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--tg-orange);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.3s var(--tg-ease-out);
+}
+
+.tg-nav-link:hover::after,
+.tg-nav-link[data-active='true']::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* Hero plate & ingredient layers */
+.tg-plate-shadow {
+  box-shadow: var(--tg-shadow-plate);
+}
+
+.tg-ingredient {
+  filter: drop-shadow(0 16px 18px rgba(32, 32, 30, 0.22));
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Subtle idle float on selected ingredients only (disabled under reduced-motion) */
+@keyframes tg-float-a {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -10px, 0) rotate(4deg); }
+}
+
+@keyframes tg-float-b {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(6px, 9px, 0) rotate(-5deg); }
+}
+
+@keyframes tg-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tg-wave {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.tg-float-a {
+  animation: tg-float-a 5.6s ease-in-out infinite;
+}
+
+.tg-float-b {
+  animation: tg-float-b 6.8s ease-in-out infinite;
+}
+
+.tg-spin-arc {
+  animation: tg-spin-slow 18s linear infinite;
+}
+
+.tg-wave-bar {
+  transform-origin: center;
+  animation: tg-wave 1.15s ease-in-out infinite;
+}
+
+/* Horizontal scroll snap without ugly scrollbar */
+.tg-snap-row {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.tg-snap-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* Category hover lift */
+.tg-dish-orb img {
+  transition: transform 0.55s var(--tg-ease-out);
+}
+
+.tg-dish-orb:hover img {
+  transform: scale(1.06);
+}
+
+.tg-dish-orb:hover .tg-dish-photo {
+  transform: translateY(-10px);
+  box-shadow: 0 32px 54px -20px rgba(9, 43, 35, 0.34);
+}
+
+.tg-dish-orb:hover .tg-dish-ring {
+  transform: rotate(14deg) scale(1.03);
+}
+
+.tg-dish-photo {
+  transition: transform 0.45s var(--tg-ease-out), box-shadow 0.45s var(--tg-ease-out);
+}
+
+.tg-dish-ring {
+  transition: transform 0.6s var(--tg-ease-out);
+}
+
+/* Subtle paper grain overlay (static, zero repaint cost) */
+.tg-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: radial-gradient(rgba(32, 32, 30, 0.9) 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+}
+
+/* Accessibility: visible focus ring */
+.tg-landing :is(a, button):focus-visible {
+  outline: 2.5px solid var(--tg-orange);
+  outline-offset: 3px;
+}
+
+/* Reduced motion overrides */
+@media (prefers-reduced-motion: reduce) {
+  .tg-float-a,
+  .tg-float-b,
+  .tg-spin-arc,
+  .tg-wave-bar {
+    animation: none !important;
+  }
+
+  .tg-landing *,
+  .tg-landing *::before,
+  .tg-landing *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

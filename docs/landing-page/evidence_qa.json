@@ -1,0 +1,85 @@
+{
+  "failures": 0,
+  "results": [
+    {
+      "name": "Landing loads without auth or backend",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Hero carousel switches to Masala Dosa",
+      "pass": true,
+      "detail": "Masala Dosa"
+    },
+    {
+      "name": "Meal tab switches to Evening snacks",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Personalisation allergen callout updates detail",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Zero broken images",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 360px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 390px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 430px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 768px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 1024px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 1366px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 1440px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "No horizontal overflow at 1920px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Food selection saves pending intent and routes to /login",
+      "pass": true,
+      "detail": "http://localhost:4173/login | {\"category\":\"chaat\",\"displayName\":\"Pani Puri\",\"dishId\":null,\"createdAt\":1798248267931}"
+    },
+    {
+      "name": "Reduced motion renders hero immediately",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Zero landing console errors",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

@@ -39,5 +39,7 @@ services:
         value: /app/data
       - key: ENABLE_PERSONALIZED_DISCOVERY
         value: "true"
+      - key: ENABLE_RESTAURANT_DISCOVERY_V2
+        value: "true"
       - key: DISCOVERY_IMAGE_HOSTS
         value: images.pexels.com,upload.wikimedia.org,thumb.wikimedia.org

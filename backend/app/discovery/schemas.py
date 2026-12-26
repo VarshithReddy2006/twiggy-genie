@@ -303,3 +303,7 @@ class CompareOut(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     summary: str = ""
 
+
+ExploreOut.model_rebuild()
+
+

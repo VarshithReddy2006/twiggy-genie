@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
   Compass,
   LogOut,
@@ -36,6 +36,7 @@ import DiscoveryWelcome from './components/discovery/DiscoveryWelcome'
 import ExploreOptionsCard from './components/discovery/ExploreOptionsCard'
 import RestaurantComparison from './components/discovery/RestaurantComparison'
 import RestaurantResults from './components/discovery/RestaurantResults'
+import { consumePendingIntent, savePendingIntent } from './hooks/useLandingIntent'
 import type {
   CartState,
   ChatLanguage,
@@ -49,6 +50,10 @@ import type {
   SuggestionsPayload,
   UserProfile,
 } from './types'
+
+const LandingPage = lazy(() => import('./pages/LandingPage'))
+const LANDING_ENABLED =
+  String(import.meta.env.VITE_ENABLE_CINEMATIC_LANDING ?? 'true').trim().toLowerCase() !== 'false'
 
 function renderSimpleMarkdown(text: string) {
   const parts = text.split(/(\*\*.*?\*\*)/g)
@@ -80,16 +85,31 @@ function speakText(raw: string, lang: ChatLanguage) {
 }
 
 export default function App() {
+  const [pathname, setPathname] = useState(() => window.location.pathname)
+
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname)
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const navigate = (to: string) => {
+    if (window.location.pathname !== to) {
+      window.history.pushState({}, '', to)
+      setPathname(to)
+    }
+    window.scrollTo({ top: 0 })
+  }
+
   // Public shareable group-order route (/group/GRP-XXXX) works with NO login!
-  // Kept in a thin wrapper so GenieWorkspace never violates React Rules of Hooks.
-  const groupMatch = window.location.pathname.match(/^\/group\/([A-Za-z0-9-]+)\/?$/)
+  const groupMatch = pathname.match(/^\/group\/([A-Za-z0-9-]+)\/?$/)
   if (groupMatch) {
     return <GroupOrderPage code={groupMatch[1].toUpperCase()} />
   }
-  return <GenieWorkspace />
+  return <GenieWorkspace pathname={pathname} navigate={navigate} />
 }
 
-function GenieWorkspace() {
+function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (to: string) => void }) {
   const [user, setUser] = useState<UserProfile | null>(null)
   const [booting, setBooting] = useState(true)
   const [messages, setMessages] = useState<ChatMsg[]>([])
@@ -433,6 +453,86 @@ function GenieWorkspace() {
     setDiscoveryKey((k) => k + 1) // a new conversation shows fresh discovery suggestions
   }
 
+  useEffect(() => {
+    if (!user) return
+    const pending = consumePendingIntent()
+    if (!pending) return
+    const userId = `u-intent-${Date.now()}`
+    const asstId = `a-intent-${Date.now() + 1}`
+    setShowDiscovery(false)
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: 'user', content: `Show me ${pending.displayName} options`, toolCalls: [] },
+      { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true },
+    ])
+    api
+      .discoveryExplore(pending.category, pending.dishId || null, language)
+      .then((res) => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === userId
+              ? { ...m, content: res.user_message }
+              : m.id === asstId
+                ? {
+                    ...m,
+                    content: res.reply,
+                    toolCalls: res.tool_calls,
+                    exploreOptions: res.restaurant_results ? null : res.options,
+                    restaurantResults: res.restaurant_results || null,
+                    streaming: false,
+                    mode: res.restaurant_results ? 'discovery-v2' : 'discovery',
+                  }
+                : m,
+          ),
+        )
+      })
+      .catch(() => {
+        setMessages((prev) => prev.filter((m) => m.id !== userId && m.id !== asstId))
+      })
+  }, [user?.id])
+
+  function handleLandingSelectFood(category: string, name: string) {
+    if (user) {
+      navigate('/app')
+      // Trigger directly for already-authenticated users (no lingering pending intent)
+      const userId = `u-land-${Date.now()}`
+      const asstId = `a-land-${Date.now() + 1}`
+      setShowDiscovery(false)
+      setMessages((prev) => [
+        ...prev,
+        { id: userId, role: 'user', content: `Show me ${name} options`, toolCalls: [] },
+        { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true },
+      ])
+      api
+        .discoveryExplore(category, null, language)
+        .then((res) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === userId
+                ? { ...m, content: res.user_message }
+                : m.id === asstId
+                  ? {
+                      ...m,
+                      content: res.reply,
+                      toolCalls: res.tool_calls,
+                      exploreOptions: res.restaurant_results ? null : res.options,
+                      restaurantResults: res.restaurant_results || null,
+                      streaming: false,
+                      mode: res.restaurant_results ? 'discovery-v2' : 'discovery',
+                    }
+                  : m,
+            ),
+          )
+        })
+        .catch(() => {
+          setMessages((prev) => prev.filter((m) => m.id !== userId && m.id !== asstId))
+        })
+      return
+    }
+    savePendingIntent(category, name)
+    navigate('/login')
+  }
+
   function handleLogout() {
     window.speechSynthesis?.cancel()
     setStoredToken(null)
@@ -441,6 +541,21 @@ function GenieWorkspace() {
     setCart(null)
     setOrders([])
     setActiveGroup(null)
+    if (LANDING_ENABLED) navigate('/')
+  }
+
+  // Public cinematic landing page at "/" — never blocked on backend health or auth booting!
+  if (LANDING_ENABLED && pathname === '/') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#FFFAF3]" />}>
+        <LandingPage
+          isAuthenticated={Boolean(user)}
+          onOpenAuth={(m) => navigate(m === 'signup' ? '/signup' : '/login')}
+          onOpenApp={() => navigate('/app')}
+          onSelectFood={handleLandingSelectFood}
+        />
+      </Suspense>
+    )
   }
 
   if (booting) {
@@ -452,7 +567,16 @@ function GenieWorkspace() {
   }
 
   if (!user) {
-    return <AuthScreen onAuthed={(u) => setUser(u)} />
+    return (
+      <AuthScreen
+        onAuthed={(u) => {
+          setUser(u)
+          if (LANDING_ENABLED && (pathname === '/login' || pathname === '/signup' || pathname === '/onboarding')) {
+            navigate('/app')
+          }
+        }}
+      />
+    )
   }
 
   const weather = suggestions?.weather
