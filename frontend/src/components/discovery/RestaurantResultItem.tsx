@@ -4,6 +4,7 @@ import type { DiscoveryMenuPreview, RestaurantResultItem } from '../../types'
 import { api } from '../../api'
 import FoodImage from './FoodImage'
 import { upgradeToCardAsset } from '../../utils/foodImageMap'
+import { formatAllergenSummary } from '../../utils/chatPresentation'
 import { DietMark } from './FoodSuggestionItem'
 import RestaurantPriceBreakdown from './RestaurantPriceBreakdown'
 import RestaurantRecommendationBadge from './RestaurantRecommendationBadge'
@@ -140,6 +141,11 @@ export default function RestaurantResultItemCard({
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">Variant</span>
             )}
           </div>
+          {Array.isArray(item.allergens) && (
+            <div className="mt-0.5 text-[10.5px] text-[#657169]">
+              {formatAllergenSummary(item.allergens)}
+            </div>
+          )}
 
           {/* Max 1 grounded recommendation label + factual reason */}
           {(item.badges.length > 0 || item.recommendation_reason) && (

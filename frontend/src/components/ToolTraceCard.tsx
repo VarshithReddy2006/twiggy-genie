@@ -18,13 +18,22 @@ function sourceBadge(source?: ToolTrace['source']): string | null {
   return null
 }
 
-export default function ToolTraceCard({ calls }: { calls: ToolTrace[] }) {
+export default function ToolTraceCard({
+  calls,
+  mode,
+  latencyMs,
+}: {
+  calls: ToolTrace[]
+  mode?: string
+  latencyMs?: number
+}) {
   const [open, setOpen] = useState(calls.some((c) => c.blocked))
-  if (!calls.length) return null
+  if (!calls.length && !mode) return null
 
   const blockedCount = calls.filter((c) => c.blocked).length
-  const label =
-    blockedCount > 0
+  const label = !calls.length
+    ? 'Technical details'
+    : blockedCount > 0
       ? `${calls.length} tool${calls.length > 1 ? 's' : ''} · ${blockedCount} blocked`
       : `${calls.length} tool${calls.length > 1 ? 's' : ''} executed`
 
@@ -58,6 +67,12 @@ export default function ToolTraceCard({ calls }: { calls: ToolTrace[] }) {
 
       {open && (
         <div className="border-t border-[#E6E7E0] divide-y divide-[#E6E7E0] bg-white">
+          {(mode || typeof latencyMs === 'number') && (
+            <div className="px-3 py-1.5 bg-[#FAF9F5] flex items-center justify-between gap-2 text-[10.5px] font-mono text-[#657169]">
+              <span className="truncate">{mode ? `engine: ${mode}` : 'execution'}</span>
+              {typeof latencyMs === 'number' && <span className="tabular-nums shrink-0">{latencyMs} ms</span>}
+            </div>
+          )}
           {calls.map((c, idx) => {
             const safeEntries = sanitizeArgs(c.args)
             const badge = sourceBadge(c.source)

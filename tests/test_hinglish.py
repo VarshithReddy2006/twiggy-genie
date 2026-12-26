@@ -35,7 +35,7 @@ def test_hinglish_flows_preview_allergen_and_confirm(client):
     r1 = client.post(
         "/api/chat",
         headers=h,
-        json={"message": "bhaiya thoda spicy veg khana under 400 in 45 mins", "language": "hinglish"},
+        json={"message": "bhaiya order thoda spicy veg khana under 400 in 45 mins", "language": "hinglish"},
     )
     assert r1.status_code == 200
     evs1 = _parse_sse(r1.text)

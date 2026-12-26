@@ -169,7 +169,7 @@ def suggest_safe_alternatives(
 
 
 def validate_add_to_cart(db: Session, user: User, restaurant: Restaurant, dish: Dish) -> None:
-    """Enforce closed-restaurant, diet, and allergen rules in code before touching the DB."""
+    """Enforce closed-restaurant, diet, allergen, and delivery-city rules in code before touching the DB."""
     if not restaurant.is_open:
         raise GuardrailViolation(
             "RESTAURANT_CLOSED",
@@ -198,6 +198,8 @@ def validate_add_to_cart(db: Session, user: User, restaurant: Restaurant, dish: 
             details={"dish_id": dish.id, "blocked_allergens": conflicts},
             alternatives=suggest_safe_alternatives(db, user, restaurant, dish.id),
         )
+
+    validate_delivery_location(user, restaurant)
 
 
 _CITY_ALIASES: dict[str, str] = {

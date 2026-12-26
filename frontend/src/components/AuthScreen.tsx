@@ -664,7 +664,7 @@ export default function AuthScreen({
               width={520}
               height={520}
               loading="eager"
-              fetchPriority="high"
+              {...({ fetchpriority: 'high' } as Record<string, string>)}
               decoding="async"
               className="relative z-10 w-full h-full object-contain drop-shadow-[0_24px_30px_rgba(23,27,23,0.18)]"
             />

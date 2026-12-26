@@ -10,7 +10,7 @@ Twiggy Genie is an MCP-native food delivery platform across 6 Indian cities (`Be
 ## Architecture Overview
 
 1. **Twiggy Commerce API (`FastAPI + SQLAlchemy`)** — Auth + profiles, 120 restaurants (`R001`–`R120`), 3,000 dishes (`D0001`–`D3000`), Haversine ETA, carts, closed-restaurant enforcement, and a live order-status simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
-2. **Twiggy MCP Server (`/mcp` — Streamable HTTP)** — Official Python `mcp` SDK (`FastMCP`), per-user Bearer token auth, typed schemas, exposing all 8 required tools.
+2. **Twiggy MCP Server (`/mcp` — Streamable HTTP)** — Official Python `mcp` SDK (`FastMCP`), per-user Bearer token auth, typed schemas, exposing all 9 tools (8 required + `update_cart_item`).
 3. **Genie Web App (`React + Vite + Tailwind`)** — Streaming chat over SSE, visible tool-call trace, guardrail block badges, live cart panel, interactive order confirmation, and live SSE order tracking.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/PRD.md](docs/PRD.md), and [docs/TRD.md](docs/TRD.md) for full specs and diagrams.
@@ -57,6 +57,14 @@ Use it with **MCP Inspector** (`npx @modelcontextprotocol/inspector`):
 - URL: `http://localhost:8000/mcp` (or `<LIVE_URL>/mcp`)
 - Header: `Authorization: Bearer <jwt_bearer_token>`
 
+### External MCP Confirmation Trust Boundary
+
+Twiggy Genie exposes **9 typed MCP tools** over stateless Streamable HTTP (`search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`).
+
+- **Server-side enforcement (all callers):** Bearer JWT authentication, user ownership, closed-restaurant/diet/allergen/cross-city rules, expiring single-use `confirmation_id`, cart-hash and address consistency, `confirm_high_value=true` for totals above ₹2,000, and atomic compare-and-set replay protection.
+- **External MCP clients:** Because stateless MCP has no separate human-attestation channel, **confirmation-token validation alone does not prove independent human approval occurred**. External MCP host clients (e.g. Claude Desktop, Cursor, or autonomous scripts) are responsible for presenting the `preview_order` summary and obtaining explicit human approval before calling `place_order`.
+- **Twiggy web chat:** In addition to server-side commerce checks, the Genie chat agent enforces a code-level human-in-the-loop confirmation gate (`_confirmation_gate()` + positive standalone confirmation policy in `backend/app/agent/authz.py`) that blocks same-turn placement, negations, bypass phrasing, hypotheticals, and unrequested mutations across all LLM providers and fallbacks.
+
 ### 4. Demo Test Logins (Created by Seed Script)
 | Email | Password | Profile |
 | :--- | :--- | :--- |
@@ -91,7 +99,7 @@ Every tool publishes a typed `outputSchema` (Pydantic models in `backend/app/mcp
 | :--- | :--- | :--- |
 | M1 Auth & Profile + `/api/eval/token` | ✅ Done | Verified by `tests/test_auth.py` |
 | M2 Commerce API, ETA & Simulator | ✅ Done | Verified by `tests/test_commerce.py` |
-| M3 MCP Server (`/mcp`, 8 tools) | ✅ Done | Streamable HTTP, no 307 redirect, verified by `tests/test_mcp.py` |
+| M3 MCP Server (`/mcp`, 9 tools) | ✅ Done | Streamable HTTP, no 307 redirect, verified by `tests/test_mcp.py` & `tests/test_mcp_integration.py` |
 | M4 Genie Agent (multi-turn, clarify, confirm) | ✅ Done | Groq → Nemotron → Gemini → OpenAI-compat → deterministic planner; confirmation gate in code (`_confirmation_gate`) |
 | M5 Guardrails in Code | ✅ Done | All 7 allergens, 4 diets, closed kitchens, confirmation ID, >₹2,000 (server flag + agent gate + two-click UI), injections |
 | M6 Eval Harness (40 intents) | ✅ Done | All 40 intents in `evals/run_evals.py` |

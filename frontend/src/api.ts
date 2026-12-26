@@ -280,9 +280,22 @@ export const api = {
     }),
 
   history: () =>
-    apiFetch<{ messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; tool_calls: any[] }> }>(
-      '/api/chat/history',
-    ),
+    apiFetch<{
+      messages: Array<{
+        id: number
+        role: 'user' | 'assistant'
+        content: string
+        tool_calls: any[]
+        presentation?: {
+          restaurant_results?: RestaurantResults | null
+          restaurant_comparison?: RestaurantComparisonData | null
+          meal_combo?: any | null
+          cart_summary?: any | null
+          mode?: string
+          latency_ms?: number
+        } | null
+      }>
+    }>('/api/chat/history'),
 
   clearHistory: () => apiFetch<{ cleared: boolean }>('/api/chat/history', { method: 'DELETE' }),
 
@@ -395,49 +408,72 @@ export async function streamChat(
   opts: {
     confirmHighValue?: boolean
     language?: ChatLanguage
+    requestId?: string
     onEvent: (event: string, data: any) => void
   },
 ) {
   const token = getStoredToken()
-  const res = await fetch(`${API_BASE}/api/chat`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      message,
-      confirm_high_value: Boolean(opts.confirmHighValue),
-      language: opts.language || 'auto',
-    }),
-  })
-  if (!res.ok || !res.body) {
-    throw new Error(`Chat failed (${res.status})`)
+  const controller = new AbortController()
+  // Idle timeout, reset by each SSE chunk (including server heartbeats).
+  let timer: ReturnType<typeof setTimeout>
+  const resetTimeout = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => controller.abort(), 90000)
   }
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const blocks = buffer.split('\n\n')
-    buffer = blocks.pop() || ''
-    for (const block of blocks) {
-      let ev = 'message'
-      let dataStr = ''
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) ev = line.slice(6).trim()
-        else if (line.startsWith('data:')) dataStr += line.slice(5).trim()
-      }
-      if (dataStr) {
-        try {
-          opts.onEvent(ev, JSON.parse(dataStr))
-        } catch {
-          // ignore malformed keepalive
+  resetTimeout()
+  try {
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        message,
+        request_id: opts.requestId,
+        confirm_high_value: Boolean(opts.confirmHighValue),
+        language: opts.language || 'auto',
+      }),
+    })
+    if (!res.ok || !res.body) throw new Error(`Chat failed (HTTP ${res.status})`)
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let completed = false
+    try {
+      while (!completed) {
+        const { done, value } = await reader.read()
+        if (done) break
+        resetTimeout()
+        buffer += decoder.decode(value, { stream: true })
+        const blocks = buffer.split(/\r?\n\r?\n/)
+        buffer = blocks.pop() || ''
+        for (const block of blocks) {
+          let ev = 'message'
+          const lines: string[] = []
+          for (const line of block.split(/\r?\n/)) {
+            if (line.startsWith('event:')) ev = line.slice(6).trim()
+            else if (line.startsWith('data:')) lines.push(line.slice(5).trimStart())
+          }
+          if (!lines.length) continue
+          const data = JSON.parse(lines.join('\n'))
+          if (ev === 'error') throw new Error(data.message || 'Chat failed')
+          opts.onEvent(ev, data)
+          if (ev === 'done') completed = true
         }
       }
+      if (!completed) throw new Error('Chat connection ended before completion')
+    } finally {
+      if (!completed) {
+        await reader.cancel().catch(() => {})
+      }
     }
+  } catch (err) {
+    if (controller.signal.aborted) throw new Error('Chat connection timed out')
+    throw err
+  } finally {
+    clearTimeout(timer!)
   }
 }
 

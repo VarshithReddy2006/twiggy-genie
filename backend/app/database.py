@@ -32,11 +32,17 @@ def _ensure_migrations() -> None:
     from sqlalchemy import inspect, text
 
     inspector = inspect(engine)
-    if "group_order_items" in inspector.get_table_names():
+    tables = set(inspector.get_table_names())
+    if "group_order_items" in tables:
         cols = {c["name"] for c in inspector.get_columns("group_order_items")}
         if "edit_token" not in cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE group_order_items ADD COLUMN edit_token VARCHAR(64) NOT NULL DEFAULT ''"))
+    if "chat_messages" in tables:
+        cols = {c["name"] for c in inspector.get_columns("chat_messages")}
+        if "presentation_json" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE chat_messages ADD COLUMN presentation_json TEXT"))
 
 
 def init_db() -> None:

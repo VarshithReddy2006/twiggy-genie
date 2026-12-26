@@ -498,6 +498,7 @@ def _serialize_result(c: _Candidate, loc: dict[str, Any]) -> dict[str, Any]:
         "cart_conflict_restaurant_name": c.cart_conflict_restaurant_name,
         "diet": c.dish.veg_type,
         "jain_friendly": bool(c.dish.jain_friendly),
+        "allergens": parse_json_list(c.dish.allergens_json),
         "match_type": c.match_type,
         "badges": list(c.badges),
         "recommendation_reason": c.recommendation_reason,
@@ -979,6 +980,131 @@ def discover_restaurants(
     }
 
 
+def build_results_from_dish_ids(
+    db: Session,
+    user: User,
+    dish_ids: list[str],
+    *,
+    query: str,
+    sort: str = "recommended",
+    conversation_id: str = "default",
+    limit: int = 8,
+    persist: bool = True,
+) -> dict[str, Any] | None:
+    """Build a verified RestaurantResults card payload from explicit catalogue dish IDs (zero LLM)."""
+    seen_rests: set[str] = set()
+    ordered_ids: list[str] = []
+    for raw in dish_ids:
+        did = str(raw or "").strip().upper()
+        if did and did not in ordered_ids:
+            ordered_ids.append(did)
+    if not ordered_ids:
+        return None
+
+    loc = resolve_user_location(user)
+    cart_snap = _load_cart_snapshot(db, user)
+    ord_dishes, ord_rests, _ = _load_order_history(db, user)
+    has_history = bool(ord_dishes or ord_rests)
+    meta_map = load_metadata()
+
+    dishes = db.query(Dish).filter(Dish.id.in_(ordered_ids)).all()
+    dish_by_id = {d.id: d for d in dishes}
+    rest_ids = list({d.restaurant_id for d in dishes})
+    rest_by_id = {r.id: r for r in db.query(Restaurant).filter(Restaurant.id.in_(rest_ids)).all()} if rest_ids else {}
+
+    candidates: list[_Candidate] = []
+    for did in ordered_ids:
+        d = dish_by_id.get(did)
+        if not d:
+            continue
+        r = rest_by_id.get(d.restaurant_id)
+        if not r or not r.is_open or r.id in seen_rests:
+            continue
+        safe, _ = check_dish_safety(user, d)
+        if not safe:
+            continue
+        seen_rests.add(r.id)
+        dm = meta_map.get(d.id) or build_dish_metadata(
+            {"id": d.id, "name": d.name, "veg_type": d.veg_type, "spice_level": d.spice_level}, r.cuisine
+        )
+        dist_km, eta_mins = compute_location_eta(loc, r, d.prep_minutes)
+        item_price = int(d.price)
+        s_fee = compute_delivery_fee(item_price)
+        s_total = item_price + s_fee
+        same_cart = bool(cart_snap.restaurant_id and cart_snap.restaurant_id == r.id)
+        cart_conflict = bool(cart_snap.restaurant_id and cart_snap.restaurant_id != r.id)
+        c_fee = compute_delivery_fee(cart_snap.subtotal + item_price) if same_cart else s_fee
+        c_total = (cart_snap.subtotal + item_price + c_fee) if same_cart else s_total
+        candidates.append(
+            _Candidate(
+                restaurant=r,
+                dish=d,
+                meta=dm,
+                match_type="exact",
+                relevance_score=1.0,
+                distance_km=dist_km,
+                eta_minutes=eta_mins,
+                item_price=item_price,
+                delivery_fee=s_fee,
+                estimated_total=s_total,
+                cart_aware_delivery_fee=c_fee,
+                cart_aware_total=c_total,
+                same_restaurant_as_cart=same_cart,
+                cart_conflict=cart_conflict,
+                cart_conflict_restaurant_name=cart_snap.restaurant_name if cart_conflict else None,
+                alternatives=[],
+                previously_ordered=(d.id in ord_dishes) or (r.id in ord_rests),
+            )
+        )
+        if len(candidates) >= limit:
+            break
+
+    if not candidates:
+        return None
+
+    use_sort = sort if sort in SORT_MODES else "recommended"
+    ranked = _apply_ranking_and_badges(candidates, sort=use_sort, loc=loc, has_history=has_history, weights=get_ranking_weights())
+    serialized = [_serialize_result(c, loc) for c in ranked]
+    filters_payload = {"city": user.city}
+    rs_id = f"results_{uuid.uuid4().hex[:12]}"
+    if persist:
+        row = _persist_result_set(
+            db,
+            user,
+            conversation_id=conversation_id,
+            query=query,
+            category=None,
+            mode="food",
+            sort=use_sort,
+            filters=filters_payload,
+            items=serialized,
+            location=loc,
+        )
+        rs_id = row.id
+
+    return {
+        "type": "restaurant_results",
+        "result_set_id": rs_id,
+        "query": query,
+        "category": None,
+        "mode": "food",
+        "sort": use_sort,
+        "filters": filters_payload,
+        "total_matches": len(serialized),
+        "returned_count": len(serialized),
+        "location_precision": loc["precision"],
+        "distance_is_approximate": bool(loc["distance_is_approximate"]),
+        "location_label": loc["label"],
+        "sort_notice": None,
+        "top_summary": _build_top_summary(serialized, query, user.city),
+        "empty_reason": None,
+        "safe_alternative_hint": None,
+        "results": serialized,
+        "stats": {"restaurants_matched": len(serialized)},
+        "generated_ms": 0.0,
+    }
+
+
 def get_result_set(db: Session, user: User, result_set_id: str) -> DiscoveryResultSet | None:
     row = db.get(DiscoveryResultSet, result_set_id)
     if not row or row.user_id != user.id:
@@ -1041,11 +1167,17 @@ def update_result_set(
     max_eta_minutes: int | None = None,
     veg_only: bool | None = None,
     jain_only: bool | None = None,
+    spice_level_min: int | None = None,
+    spice_level_max: int | None = None,
+    max_dish_price: int | None = None,
+    clear_budget: bool = False,
     excluded_restaurant_ids: list[str] | None = None,
     clear_filters: bool = False,
     override_lat: float | None = None,
     override_lng: float | None = None,
     location_approved: bool = False,
+    query_override: str | None = None,
+    clear_query: bool = False,
 ) -> dict[str, Any] | None:
     """Re-run an existing result set against live DB data with updated sort/filters (zero LLM)."""
     row = get_result_set(db, user, result_set_id)
@@ -1063,22 +1195,36 @@ def update_result_set(
             if rid.upper() not in excl:
                 excl.append(rid.upper())
 
+    if clear_budget:
+        eff_max_total = None
+        eff_max_dish = None
+    else:
+        eff_max_total = old_filters.get("max_total_price") if max_total_price is None else max_total_price
+        eff_max_dish = old_filters.get("max_dish_price") if max_dish_price is None else max_dish_price
+        # Switching to explicit dish-price budget drops old delivery-inclusive cap (and vice versa)
+        if max_dish_price is not None and max_total_price is None:
+            eff_max_total = None
+        elif max_total_price is not None and max_dish_price is None:
+            eff_max_dish = None
+
+    eff_query = None if clear_query else (query_override if query_override is not None else _clean_persisted_query(row.query))
+
     return discover_restaurants(
         db,
         user,
-        query=row.query,
-        category=row.category,
+        query=eff_query,
+        category=None if clear_query else row.category,
         mode=row.mode,
         city=old_filters.get("city") or user.city,
         cuisine=old_filters.get("cuisine"),
         veg_only=old_filters.get("veg_only", False) if veg_only is None else bool(veg_only),
         jain_only=old_filters.get("jain_only", False) if jain_only is None else bool(jain_only),
         min_rating=old_filters.get("min_rating") if min_rating is None else min_rating,
-        max_dish_price=old_filters.get("max_dish_price"),
-        max_total_price=old_filters.get("max_total_price") if max_total_price is None else max_total_price,
+        max_dish_price=eff_max_dish,
+        max_total_price=eff_max_total,
         max_eta_minutes=old_filters.get("max_eta_minutes") if max_eta_minutes is None else max_eta_minutes,
-        spice_level_min=old_filters.get("spice_level_min"),
-        spice_level_max=old_filters.get("spice_level_max"),
+        spice_level_min=old_filters.get("spice_level_min") if spice_level_min is None else (None if spice_level_min == 0 else spice_level_min),
+        spice_level_max=old_filters.get("spice_level_max") if spice_level_max is None else (None if spice_level_max == 0 else spice_level_max),
         excluded_restaurant_ids=excl,
         excluded_dish_ids=old_filters.get("excluded_dish_ids"),
         sort=sort if sort in SORT_MODES else row.sort,
@@ -1237,6 +1383,20 @@ def compare_restaurants(
     }
 
 
+_NON_DISH_QUERY_RE = re.compile(
+    r"^(?:eligible\s+restaurants|verified\s+options|safe\s+alternatives|cheapest\s+(?:vegetarian\s+)?options?|show\s+me\b|find\s+me\b|suggest\b|recommend\b|make\s+it\b|which\s+one\b|what\s+is\b|keep\s+it\b)",
+    re.I,
+)
+
+
+def _clean_persisted_query(raw: str | None) -> str | None:
+    """Never treat conversational instruction sentences as literal dish queries."""
+    s = (raw or "").strip()
+    if not s or _NON_DISH_QUERY_RE.search(s) or len(s.split()) > 4:
+        return None
+    return s
+
+
 _ORDINAL_MAP: dict[str, int] = {
     "first": 1, "1st": 1, "one": 1, "pehla": 1, "pehli": 1, "pehle": 1,
     "second": 2, "2nd": 2, "two": 2, "doosra": 2, "dusra": 2, "doosri": 2,
@@ -1248,23 +1408,29 @@ _ORDINAL_MAP: dict[str, int] = {
 
 def _extract_ordinals(low: str, total_count: int) -> list[int]:
     found: list[int] = []
+    # Drop pronoun "one" after an ordinal (e.g. "the second one" -> "the second")
+    cleaned = re.sub(
+        r"\b(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last|akhiri|aakhiri)\s+one\b",
+        r"\1",
+        low,
+    )
     # Match "#1", "#2", "option 2", "number 3"
-    for m in re.finditer(r"(?:#|option\s+|number\s+|no\.?\s*)(\d+)", low):
+    for m in re.finditer(r"(?:#|option\s+|number\s+|no\.?\s*)(\d+)", cleaned):
         n = int(m.group(1))
         if n not in found:
             found.append(n)
     # Match word/ordinal tokens
-    for tok in re.findall(r"\b[a-z0-9]+\b", low):
+    for tok in re.findall(r"\b[a-z0-9]+\b", cleaned):
         if tok in _ORDINAL_MAP:
             n = _ORDINAL_MAP[tok]
             if n not in found:
                 found.append(n)
-    if re.search(r"\b(?:last|akhiri|aakhiri)\b", low) and total_count > 0:
+    if re.search(r"\b(?:last|akhiri|aakhiri)\b", cleaned) and total_count > 0:
         if total_count not in found:
             found.append(total_count)
     # Match "compare 1 and 3" style bare digits when "compare" is present
-    if "compare" in low and len(found) < 2:
-        for m in re.finditer(r"\b([1-9])\b", low):
+    if "compare" in cleaned and len(found) < 2:
+        for m in re.finditer(r"\b([1-9])\b", cleaned):
             n = int(m.group(1))
             if n not in found:
                 found.append(n)
@@ -1275,6 +1441,7 @@ _DISCOVERY_PHRASE_RE = re.compile(
     r"\b("
     r"compare|which\s+(?:one\s+)?is\s+(?:cheaper|faster|closer|better|highest|nearest)|"
     r"show\s+(?:me\s+)?(?:restaurants|options|places|more)|"
+    r"(?:suggest|recommend|find|show)\s+(?:me\s+)?(?:something|some)\s+(?:spicy|mild|veg|vegetarian|jain|cheap|fast|quick|healthy|light|desserts?|sweets?)|"
     r"find\s+(?:me\s+)?(?:a\s+|some\s+)?(?:good\s+|best\s+)?(?:veg|vegetarian|jain|spicy|cheap|fast|quick)?\s*(?:restaurants|places|options)|"
     r"where\s+can\s+i\s+(?:get|eat|order)|"
     r"sort\s+by|cheapest\s+(?:first|option|one)|fastest\s+(?:first|option|one)|highest\s+rated|nearest\s+(?:first|option|one)|"
@@ -1287,7 +1454,10 @@ _DISCOVERY_PHRASE_RE = re.compile(
 )
 
 # Explicit ordering intents belong to the cart/order flow, not discovery-only mode.
-_EXPLICIT_ORDER_RE = re.compile(r"\b(place\s+order|checkout|confirm|cancel\s+order|track\s+order|my\s+usual)\b", re.I)
+_EXPLICIT_ORDER_RE = re.compile(
+    r"\b(place\s+(?:the\s+|this\s+|my\s+)?order|don'?t\s+place|do\s+not\s+place|checkout|confirm|cancel\s+order|track\s+order|my\s+usual)\b",
+    re.I,
+)
 
 
 def detect_conversational_discovery_action(
@@ -1346,11 +1516,11 @@ def detect_conversational_discovery_action(
                     "tool_calls": [],
                 }
 
-        # 2. Sort / filter existing result set
+        # 2. Sort / filter / refine existing result set
         new_sort: str | None = None
-        if re.search(r"\b(?:sort\s+(?:by\s+)?cheap|cheapest(?:\s+first)?|lowest\s+price)\b", low):
+        if re.search(r"\b(?:sort\s+(?:by\s+)?cheap|cheapest(?:\s+first)?|lowest\s+price|make\s+(?:it|that)\s+(?:the\s+)?cheaper|something\s+cheaper|cheaper\s+options?|which\s+(?:of\s+these\s+)?(?:dishes\s+)?is\s+cheapest)\b", low):
             new_sort = "cheapest"
-        elif re.search(r"\b(?:sort\s+(?:by\s+)?fast|fastest(?:\s+first)?|quickest)\b", low):
+        elif re.search(r"\b(?:sort\s+(?:by\s+)?fast|fastest(?:\s+first)?|quickest|which\s+(?:one\s+)?arrives?\s+fastest)\b", low):
             new_sort = "fastest"
         elif re.search(r"\b(?:sort\s+(?:by\s+)?rat|highest\s+rated|best\s+rated)\b", low):
             new_sort = "highest_rated"
@@ -1360,19 +1530,42 @@ def detect_conversational_discovery_action(
             new_sort = "recommended"
 
         m_rat = re.search(r"(?:rating\s*)?(?:above|over|>=?)\s*([1-5](?:\.\d)?)", low)
-        m_price = re.search(r"(?:under|below|less\s+than|max|upto|up\s+to)\s*₹?\s*rs\.?\s*(\d{2,5})|(?:under|below|less\s+than|max|upto|up\s+to)\s*₹\s*(\d{2,5})|(?:under|below|less\s+than)\s*(\d{2,5})", low)
+        m_price = re.search(
+            r"(?:under|below|less\s+than|max|maximum|upto|up\s+to|increase\s+(?:my\s+)?budget\s+to|budget\s+(?:of|to|is)|nothing\s+above|no\s+more\s+than|at\s+most|only\s+have)\s*₹?\s*(?:rs\.?\s*)?(\d{2,5})",
+            low,
+        )
+        clear_budget = bool(re.search(r"\b(?:forget|clear|remove|drop|no)\s+(?:the\s+)?(?:previous\s+)?budget\b", low))
+        exclude_del = bool(re.search(r"\b(?:exclud\w*|without|before)\s+delivery\b|\bdish\s+price\b|\bitem\s+price\b", low))
         remove_exp = bool(re.search(r"\b(?:remove|hide|drop)\s+(?:the\s+)?expensive\b", low))
+        veg_followup = True if (re.search(r"\b(?:veg|vegetarian)\b", low) and not re.search(r"\bnon[\s-]?veg\b", low)) else None
+        jain_followup = True if re.search(r"\bjain\b", low) else None
+        non_spicy = bool(re.search(r"\b(?:non[\s-]?spicy|not\s+spicy|mild|less\s+spicy|kam\s+spicy)\b", low))
+        spicy_followup = bool(re.search(r"\b(?:spicy|teekha)\b", low)) and not non_spicy
+        diff_rest = bool(re.search(r"\bdifferent\s+restaurant\b|\banother\s+restaurant\b", low))
+        m_dessert = bool(re.search(r"\bdesserts?\b|\bsweets?\b", low))
 
-        if new_sort or m_rat or m_price or remove_exp:
+        if (
+            (new_sort or m_rat or m_price or clear_budget or exclude_del or remove_exp
+             or veg_followup is not None or jain_followup is not None or non_spicy or spicy_followup
+             or diff_rest or m_dessert)
+            and not re.search(r"\bits\s+menu\b", low)
+        ):
             min_r = float(m_rat.group(1)) if m_rat else None
             max_tot: int | None = None
+            max_dish: int | None = None
+            old_f = json.loads(latest.filters_json or "{}")
             if m_price:
-                raw_p = m_price.group(1) or m_price.group(2) or m_price.group(3)
-                max_tot = int(raw_p) if raw_p else None
+                raw_p = int(m_price.group(1))
+                if exclude_del:
+                    max_dish = raw_p
+                else:
+                    max_tot = raw_p
+            elif exclude_del and old_f.get("max_total_price") is not None:
+                max_dish = int(old_f["max_total_price"])
             elif remove_exp and items:
                 totals = sorted(x["estimated_total"] for x in items)
-                median_t = totals[len(totals) // 2]
-                max_tot = median_t
+                max_tot = totals[len(totals) // 2]
+            excl_rids = [items[0]["restaurant_id"]] if (diff_rest and items) else None
             updated = update_result_set(
                 db,
                 user,
@@ -1380,6 +1573,15 @@ def detect_conversational_discovery_action(
                 sort=new_sort,
                 min_rating=min_r,
                 max_total_price=max_tot,
+                max_dish_price=max_dish,
+                clear_budget=clear_budget,
+                veg_only=veg_followup,
+                jain_only=jain_followup,
+                spice_level_max=2 if non_spicy else (0 if spicy_followup else None),
+                spice_level_min=4 if spicy_followup else (0 if non_spicy else None),
+                excluded_restaurant_ids=excl_rids,
+                query_override="dessert" if m_dessert else None,
+                clear_query=(diff_rest and not m_dessert),
             )
             if updated:
                 reply = (
@@ -1399,18 +1601,36 @@ def detect_conversational_discovery_action(
                     "tool_calls": [],
                 }
 
-        # 3. View menu of Nth option
-        if re.search(r"\bmenu\b", low) and valid_ords:
+        # 2b. Tell me more about the Nth option (grounded detail reply)
+        if valid_ords and re.search(r"\b(?:tell\s+me\s+(?:more\s+)?about|details?\s+(?:of|about|for)|more\s+info)\b", low):
             target = items[valid_ords[0] - 1]
+            algs = ", ".join(target.get("allergens") or []) or "none listed in catalogue — confirm with restaurant"
+            fee_txt = "Free delivery" if target.get("delivery_fee") == 0 else f"₹{target['delivery_fee']} delivery"
+            return {
+                "kind": "clarify",
+                "reply": (
+                    f"**{target['dish_name']}** at **{target['restaurant_name']}** ({target['cuisine']}, {target['restaurant_rating']:.1f}★): "
+                    f"₹{target['item_price']} + {fee_txt} = **₹{target['estimated_total']} total**, "
+                    f"ETA ~{target['eta_minutes']} min, {target['diet']}, spice {target['spice_level']}/5. "
+                    f"Allergens: {algs}."
+                ),
+                "tool_calls": [],
+            }
+
+        # 3. View menu of Nth option (or "its menu" -> top option)
+        if re.search(r"\bmenu\b", low) and (valid_ords or re.search(r"\bits\s+menu\b", low)):
+            idx = valid_ords[0] - 1 if valid_ords else 0
+            target = items[idx]
             return {
                 "kind": "menu",
                 "restaurant_id": target["restaurant_id"],
                 "restaurant_name": target["restaurant_name"],
+                "sort": "cheapest" if "cheapest" in low else None,
                 "tool_calls": [],
             }
 
-        # 4. Add Nth option to cart (explicit ordinal reference)
-        if valid_ords and re.search(r"\b(?:add|pick|choose|select|take|order)\b", low):
+        # 4. Add Nth option to cart (English + Hinglish "wala add karo")
+        if valid_ords and re.search(r"\b(?:add|pick|choose|select|take|order|wala\s+add|add\s+karo|kar\s+do)\b", low):
             if len(valid_ords) > 1:
                 return {
                     "kind": "clarify",
@@ -1439,7 +1659,9 @@ def detect_conversational_discovery_action(
                 "tool_calls": [],
             }
 
-    # --- B. Fresh natural-language discovery-only request (never steals explicit "order <dish>" flows!) ---
+    # --- B. Fresh natural-language discovery-only request (never steals explicit "order <dish>" or named menu flows!) ---
+    if re.search(r"\b(?:menu\s+of|menu\s+for|what\s+does\b.*\bserve)\b", low):
+        return None
     if re.search(r"\b(?:order|buy|deliver|send|add)\b", low) and not re.search(r"\b(?:where\s+can\s+i|restaurants|options|places)\b", low):
         return None
     if not _DISCOVERY_PHRASE_RE.search(low):
@@ -1451,11 +1673,13 @@ def detect_conversational_discovery_action(
     min_r = float(m_rat.group(1)) if m_rat else None
     veg_only = bool(re.search(r"\b(?:veg|vegetarian)\b", low)) and not bool(re.search(r"\bnon[\s-]?veg\b", low))
     jain_only = bool(re.search(r"\bjain\b", low))
+    spice_min = 4 if (re.search(r"\b(?:spicy|teekha|hot)\b", low) and not re.search(r"\b(?:less\s+spicy|kam\s+spicy|not\s+spicy)\b", low)) else None
+    spice_max = 2 if re.search(r"\b(?:mild|less\s+spicy|kam\s+spicy)\b", low) else None
 
     # Strip price/rating/constraint noise before matching food query
     cleaned = re.sub(r"(?:under|below|less\s+than|max)\s*₹?\s*(?:rs\.?\s*)?\d{2,5}", " ", low)
     cleaned = re.sub(r"(?:rating\s*)?(?:above|over|>=?)\s*[1-5](?:\.\d)?", " ", cleaned)
-    cleaned = re.sub(r"\b(?:including\s+delivery|incl\s+delivery|dinner|lunch|breakfast|brunch|snacks?|veg|vegetarian|jain|non[\s-]?veg)\b", " ", cleaned)
+    cleaned = re.sub(r"\b(?:including\s+delivery|incl\s+delivery|dinner|lunch|breakfast|brunch|snacks?|veg|vegetarian|jain|non[\s-]?veg|spicy|teekha|mild|food|serving|suggest|recommend|something|some|anything|cheap|cheapest|fast|fastest|quick|quickest|healthy|light)\b", " ", cleaned)
     food_q = strip_query_filler(cleaned)
 
     is_rest_first = bool(re.search(r"\b(?:good|best|top)?\s*(?:veg|vegetarian|jain|south\s+indian|north\s+indian|chinese)?\s*restaurant", low)) and not (food_q in _CATEGORY_QUERY_MAP)
@@ -1481,6 +1705,8 @@ def detect_conversational_discovery_action(
         jain_only=jain_only,
         min_rating=min_r,
         max_total_price=max_total,
+        spice_level_min=spice_min,
+        spice_level_max=spice_max,
         sort=sort,
         conversation_id=conversation_id,
         persist=True,
