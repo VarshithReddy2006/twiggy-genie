@@ -13,7 +13,22 @@ Twiggy Genie is an MCP-native food delivery platform across 6 Indian cities (`Be
 2. **Twiggy MCP Server (`/mcp` — Streamable HTTP)** — Official Python `mcp` SDK (`FastMCP`), per-user Bearer token auth, typed schemas, exposing all 9 tools (8 required + `update_cart_item`).
 3. **Genie Web App (`React + Vite + Tailwind`)** — Streaming chat over SSE, visible tool-call trace, guardrail block badges, live cart panel, interactive order confirmation, and live SSE order tracking.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/PRD.md](docs/PRD.md), and [docs/TRD.md](docs/TRD.md) for full specs and diagrams.
+See [ARCHITECTURE.md](ARCHITECTURE.md), [docs/PRD.md](docs/PRD.md), [docs/TRD.md](docs/TRD.md), and [docs/MCP_INTEGRATION_GUIDE.md](docs/MCP_INTEGRATION_GUIDE.md) for full specs and diagrams.
+
+---
+
+## Live Production URLs
+
+Verified against `main` merge commit `6de9d12d9a48efaaefc289c9c56029cc9b101774` (PR #3, merged `2026-12-26`):
+
+| Surface | URL | Host |
+| :--- | :--- | :--- |
+| **Web App (Frontend)** | https://twiggy-genie-lake-eight.vercel.app | Vercel |
+| **Backend API** | https://twiggy-genie-yvqh.onrender.com | Render |
+| **Health Check** | https://twiggy-genie-yvqh.onrender.com/health | Render |
+| **Remote MCP Endpoint** | https://twiggy-genie-yvqh.onrender.com/mcp | Render (Streamable HTTP) |
+| **Eval Token Endpoint** | `POST https://twiggy-genie-yvqh.onrender.com/api/eval/token` | Render |
+| **GitHub Repository** | https://github.com/VarshithReddy2006/twiggy-genie | Public (`main`) |
 
 ---
 
@@ -54,7 +69,7 @@ Response:
 ```
 Use it with **MCP Inspector** (`npx @modelcontextprotocol/inspector`):
 - Transport: **Streamable HTTP**
-- URL: `http://localhost:8000/mcp` (or `<LIVE_URL>/mcp`)
+- URL: `http://localhost:8000/mcp` (local) or `https://twiggy-genie-yvqh.onrender.com/mcp` (production)
 - Header: `Authorization: Bearer <jwt_bearer_token>`
 
 ### External MCP Confirmation Trust Boundary
@@ -100,16 +115,21 @@ Every tool publishes a typed `outputSchema` (Pydantic models in `backend/app/mcp
 | M1 Auth & Profile + `/api/eval/token` | ✅ Done | Verified by `tests/test_auth.py` |
 | M2 Commerce API, ETA & Simulator | ✅ Done | Verified by `tests/test_commerce.py` |
 | M3 MCP Server (`/mcp`, 9 tools) | ✅ Done | Streamable HTTP, no 307 redirect, verified by `tests/test_mcp.py` & `tests/test_mcp_integration.py` |
-| M4 Genie Agent (multi-turn, clarify, confirm) | ✅ Done | Groq → Nemotron → Gemini → OpenAI-compat → deterministic planner; confirmation gate in code (`_confirmation_gate`) |
-| M5 Guardrails in Code | ✅ Done | All 7 allergens, 4 diets, closed kitchens, confirmation ID, >₹2,000 (server flag + agent gate + two-click UI), injections |
+| M4 Genie Agent (multi-turn, clarify, confirm) | ✅ Done | Groq → Nemotron → Gemini → OpenAI-compat → deterministic planner; centralized `authz.py` tool-authorization boundary & grounded replies |
+| M5 Guardrails in Code | ✅ Done | All 7 allergens, 4 diets, closed kitchens, cross-city validation, confirmation ID, >₹2,000 (server flag + agent gate + two-click UI), atomic CAS replay protection, injections |
 | M6 Eval Harness (40 intents) | ✅ Done | All 40 intents in `evals/run_evals.py` |
 | G1 Streaming + Tool-Call Trace | ⚠️ Partial | Tool trace cards work; chat events are sent after the agent turn finishes (replayed in chunks), not token-by-token |
 | G2 Preference Memory | ✅ Done | `/api/orders/usual` + quick-repeat chip & prompt line |
-| G3 Live SSE Order Tracking | ✅ Done | `/api/orders/{id}/stream`; simulator now runs for REST, chat and MCP orders and resumes after restart |
+| G3 Live SSE Order Tracking | ✅ Done | `/api/orders/{id}/stream`; simulator runs for REST, chat and MCP orders and resumes after restart |
 | Bonus: Hinglish + Time-of-Day + Live Weather | ✅ Done | Hinglish (`Auto \| EN \| Hinglish`) + Open-Meteo 10-min TTL cached weather & IST meal-slot chips (`tests/test_weather.py`, `tests/test_hinglish.py`) |
 | Bonus: Voice ordering (speech in & out) | ✅ Done | Groq `whisper-large-v3-turbo` STT (`POST /api/voice/transcribe`) + Web Speech fallback + `SpeechSynthesis` (`Read Aloud` & `Listen`) (`tests/test_voice.py`) |
 | Bonus: Group orders (shared link) | ✅ Done | Public `/group/:code` join page, per-member diet/allergen guardrails in code, SSE updates, host-only checkout + `> ₹2,000` double confirm (`tests/test_groups.py`) |
-| Deployment | ⛔ Not yet | Fill in the live URLs here after deploying (see `audit/DEPLOYMENT_AUDIT.md`) |
+| Deployment | ✅ Deployed | Vercel frontend + Render backend & `/mcp` (`main` @ `6de9d12d`; 16/16 production smoke tests passing) |
+
+### Environment Variables (Names Only)
+See [`.env.example`](.env.example) for the complete template. Never commit real secret values.
+- **Backend (Render):** `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PROVIDER`, `GROQ_API_KEY`, `NEMOTRON_API_KEY` (optional fallbacks: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`).
+- **Frontend (Vercel):** `VITE_API_BASE_URL`.
 
 ---
 
@@ -117,11 +137,19 @@ Every tool publishes a typed `outputSchema` (Pydantic models in `backend/app/mcp
 ```bash
 pytest -v
 python evals/run_evals.py
-# Or against a live deployed backend:
-python evals/run_evals.py --base-url https://your-backend.onrender.com
+# Or against the live deployed backend:
+python evals/run_evals.py --base-url https://twiggy-genie-yvqh.onrender.com
 ```
 
-## Evaluation Results (M6 — Honest Numbers)
+## Final Production Release Verification (`6de9d12d`)
+
+Distinct from the historical M6 40-intent benchmark below, the final release (`main` @ `6de9d12d9a48efaaefc289c9c56029cc9b101774`) was verified against the live Vercel and Render deployments on **2026-12-26**:
+
+- **Live production smoke checks:** **16/16 PASS** (automated verification via isolated test account) — `GET /health` `200`, CORS origin matching Vercel, empty-body `OPTIONS /mcp` `204`, cross-city profile & cart rejection, official MCP SDK Streamable HTTP session (`2025-11-25`, 9 tools), invalid `sort` rejection (`INVALID_ARGUMENTS`), catalogue grounding (`Spice Garden` → 0 results), exact variant/quantity pricing (`D0453` ₹228: `1→₹263`, `2→₹491`, `3→₹684` free delivery), delivery-inclusive budget & ETA enforcement, unresolved ordinal protection (`E4-01`), unauthorized order-placement block (`I09`), confirmation replay `409`, and pre-dispatch cancellation.
+- **Frontend browser verification:** Fresh unauthenticated browser check confirmed landing page, `/login` (`Service ready` + 3 demo profiles), one-click `Ananya` demo access, `/app`, masked JWT inside the 9-tool `MCP Connect` modal, `0` console errors, and `0` failed network requests.
+- **Known non-blocking limitations:** Simulated order delivery (not real restaurant dispatch), token-buffered SSE replay (not token-by-token streaming), external MCP confirmation trust boundary (documented above), and occasional live-LLM edge quirks on multi-item ambiguous phrasing.
+
+## Historical Evaluation Results (M6 — Dec 22, 2026)
 
 Run against all **40 intents** in `data/intents.json` (each via a fresh isolated user created through `POST /api/eval/token`). See [audit/EVALUATION_REPORT.md](audit/EVALUATION_REPORT.md) for the full methodology, per-intent breakdown, and scorer comparison.
 
