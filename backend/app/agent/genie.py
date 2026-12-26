@@ -8,10 +8,17 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from sqlalchemy.orm import Session
 
+from backend.app.agent.authz import (
+    MUTATING_TOOLS,
+    TurnAuthorization,
+    authorize_chat_turn,
+    is_explicit_order_confirmation,
+)
 from backend.app.config import settings
 from backend.app.mcp.server import execute_tool_for_user
 from backend.app.models import ChatMessage, Order, OrderConfirmation, User
 from backend.app.services.commerce import (
+    compute_delivery_fee,
     get_user_usual_service,
     serialize_cart,
     update_cart_item_service,
@@ -189,7 +196,7 @@ def _build_system_prompt(
         "8. If a named restaurant is closed (is_open=false) or does not exist in the user's city, say so clearly and offer the closest safe alternative. If a named dish does not exist, say so; never invent dishes.\n"
         "9. 'My order' without an id means the most recent order in CURRENT STATE; use track_order / cancel_order with its id.\n"
         f"{lang_rule}\n"
-        "11. Quote dish names, prices, totals, ETAs and order status only from tool results or CURRENT STATE. Keep replies concise. Use ₹ for prices."
+        "11. Quote dish names, prices, totals, ETAs and order status only from tool results or CURRENT STATE. Free delivery applies automatically at subtotal >= Rs.499 (Rs.0 fee, otherwise Rs.35) — NEVER compute delivery fees or totals yourself; quote tool values verbatim. Never use Markdown tables (|---|---|), never show internal dish/restaurant IDs (like D0453 or R019) in user prose, and never invent restaurants, variants, sides, complimentary items, bundle prices, or serving sizes. Stay focused on food ordering; politely redirect clearly off-topic questions in one short sentence without calling tools. Keep replies concise and friendly. Use ₹ for prices."
     )
 
 
@@ -306,6 +313,7 @@ class AgentTurnResult:
     user_message: str = ""
     confirm_high_value_flag: bool = False
     provider: str = ""
+    language: str = "auto"
     failover_errors: list[str] = field(default_factory=list)
     deadline: float | None = None  # time.perf_counter() value by which the turn should finish (P2-10)
     # Module 02 structured restaurant discovery payloads (emitted over SSE without LLM duplication)
@@ -313,6 +321,9 @@ class AgentTurnResult:
     restaurant_results_updated: dict[str, Any] | None = None
     restaurant_comparison: dict[str, Any] | None = None
     restaurant_empty_state: dict[str, Any] | None = None
+    # Structured presentation payloads (additive; never replaces authoritative backend checks)
+    meal_combo: dict[str, Any] | None = None
+    cart_summary: dict[str, Any] | None = None
 
 
 _READ_ONLY_TOOLS = {"search_restaurants", "get_menu", "view_cart", "track_order"}
@@ -339,7 +350,7 @@ def _summarize_tool_result(name: str, result: dict[str, Any]) -> str:
     if name == "get_menu":
         r = result.get("restaurant", {})
         return f"Loaded {len(result.get('dishes', []))} safe dishes from {r.get('name', r.get('id', ''))}"
-    if name in ("add_to_cart", "view_cart"):
+    if name in ("add_to_cart", "update_cart_item", "view_cart"):
         return f"Cart: {result.get('item_count', 0)} item(s), total ₹{result.get('total', 0)}"
     if name == "preview_order":
         return f"Preview ready ({result.get('confirmation_id')}), total ₹{result.get('total', 0)}"
@@ -385,12 +396,24 @@ def _user_messages_since(db: Session, user: User, since: datetime) -> int:
     return sum(1 for m in rows if m.created_at and _utc(m.created_at) > _utc(since))
 
 
+def _customer_facing_block_message(error_code: str | None, fallback_msg: str) -> str:
+    """Map internal authorization/gate error codes to concise, safe customer-facing text."""
+    if error_code == "USER_CONFIRMATION_REQUIRED":
+        return "No order was placed. Please review and confirm your order first."
+    if error_code == "HIGH_VALUE_SECOND_CONFIRMATION_REQUIRED":
+        return "This order exceeds ₹2,000, so please confirm it a second time before I place it."
+    if error_code == "MUTATION_NOT_AUTHORIZED":
+        return "I haven't changed your cart or placed an order. Let me know if you'd like me to add or update a specific dish."
+    return fallback_msg
+
+
 def _confirmation_gate(db: Session, user: User, args: dict[str, Any], res: AgentTurnResult) -> dict[str, Any] | None:
     """Return a blocked payload if Genie may not place this order yet, else None (args may be adjusted).
 
     Rules (enforced in code, independent of the LLM):
     1. The confirmation must have been issued before the current user message (the user saw the preview).
-    2. The current user message must be an explicit, non-negative confirmation.
+    2. The current user message must positively satisfy explicit order confirmation policy
+       (no bypass wording, negation, hesitation, question, or hypothetical).
     3. Above the high-value threshold, at least two user messages must follow the preview
        (the normal confirmation plus one additional confirmation), or the UI flag must be set.
     """
@@ -406,7 +429,7 @@ def _confirmation_gate(db: Session, user: User, args: dict[str, Any], res: Agent
             "message": "This preview was created in the current turn. Show it to the user and wait for their explicit confirmation in their next message before calling place_order.",
         }
     msg = res.user_message or ""
-    if _NEGATIVE_RE.search(msg) or not _AFFIRM_RE.search(msg):
+    if not is_explicit_order_confirmation(msg, confirm_high_value_flag=res.confirm_high_value_flag):
         return {
             "blocked": True,
             "error_code": "USER_CONFIRMATION_REQUIRED",
@@ -429,6 +452,52 @@ def _confirmation_gate(db: Session, user: User, args: dict[str, Any], res: Agent
     return None
 
 
+_ORDINAL_ADD_RE = re.compile(
+    r"\b(?:add|order|pick|choose|select|take)\s+(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)(?:\s+(?:one|item|dish|option))?\b",
+    re.I,
+)
+_ORDINAL_POS: dict[str, int] = {
+    "first": 1, "1st": 1,
+    "second": 2, "2nd": 2,
+    "third": 3, "3rd": 3,
+    "fourth": 4, "4th": 4,
+    "fifth": 5, "5th": 5,
+}
+
+
+def _check_ordinal_add_resolution(db: Session, user: User, message: str, conversation_id: str = "default") -> tuple[int | None, str | None, str | None]:
+    """Check whether an ordinal add request ('add the second one') maps to a valid current result set.
+
+    Returns (target_idx_1based, resolved_dish_id, clarification_message).
+    Returns (None, None, None) when the message is not an ordinal recommendation-add request.
+    """
+    low = (message or "").lower()
+    if _DISH_ID_RE.search(message or "") or re.search(r"\b(?:more|another|less|increase|decrease|remove|delete)\b", low):
+        return None, None, None
+    m = _ORDINAL_ADD_RE.search(low)
+    if not m:
+        return None, None, None
+    idx = _ORDINAL_POS[m.group(1).lower()]
+    from backend.app.discovery.restaurants import get_latest_result_set
+
+    latest = get_latest_result_set(db, user, conversation_id=conversation_id)
+    items = (latest or {}).get("results") or []
+    if not items:
+        return (
+            idx,
+            None,
+            "I don't have a recent list of recommendations to pick from. Which dish or restaurant would you like me to search for?",
+        )
+    if idx > len(items):
+        count = len(items)
+        return (
+            idx,
+            None,
+            f"I only showed **{count}** option{'s' if count != 1 else ''} in your latest list. Which one (1–{count}) would you like to add?",
+        )
+    return idx, items[idx - 1].get("dish_id"), None
+
+
 def _run_tool_and_record(
     db: Session,
     user: User,
@@ -438,21 +507,105 @@ def _run_tool_and_record(
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     args = dict(args or {})
+    # Centralized, provider-independent authorization check BEFORE any mutating tool hits the DB.
+    authz: TurnAuthorization = authorize_chat_turn(
+        result_obj.user_message or "",
+        confirm_high_value_flag=result_obj.confirm_high_value_flag,
+    )
+    if name in MUTATING_TOOLS and not authz.allows(name):
+        err_code = "USER_CONFIRMATION_REQUIRED" if name == "place_order" else "MUTATION_NOT_AUTHORIZED"
+        out = {
+            "blocked": True,
+            "error_code": err_code,
+            "message": authz.denied_reason or f"Tool '{name}' is not authorized by the user's message.",
+            "details": {"intent": authz.intent, "tool": name},
+        }
+        dur_ms = int((time.perf_counter() - t0) * 1000)
+        result_obj.tool_calls.append(
+            {
+                "name": name,
+                "args": args,
+                "ok": False,
+                "blocked": True,
+                "error_code": err_code,
+                "duration_ms": dur_ms,
+                "summary": _summarize_tool_result(name, out),
+                "result": out,
+            }
+        )
+        return out
+
+    # Unresolved ordinal add check (E4-01): 'add the second one' with no valid current result set
+    # (or out-of-range ordinal) MUST NOT fall back to a fresh search and add an arbitrary dish.
+    if name in ("add_to_cart", "preview_order"):
+        ord_idx, resolved_did, ord_clarify = _check_ordinal_add_resolution(db, user, result_obj.user_message or "")
+        if ord_idx is not None and (ord_clarify or (name == "add_to_cart" and str(args.get("dish_id", "")).strip().upper() != str(resolved_did or "").upper())):
+            msg = ord_clarify or "I couldn't match that option to your latest recommendation list. Please specify which dish you'd like to add."
+            out = {
+                "blocked": True,
+                "error_code": "MUTATION_NOT_AUTHORIZED",
+                "message": msg,
+                "details": {"reason": "unresolved_ordinal", "ordinal": ord_idx},
+            }
+            dur_ms = int((time.perf_counter() - t0) * 1000)
+            result_obj.tool_calls.append(
+                {
+                    "name": name,
+                    "args": args,
+                    "ok": False,
+                    "blocked": True,
+                    "error_code": "MUTATION_NOT_AUTHORIZED",
+                    "duration_ms": dur_ms,
+                    "summary": _summarize_tool_result(name, out),
+                    "result": out,
+                }
+            )
+            return out
+
+    # Explicit restaurant ID check (e.g. R999): never let a provider silently substitute another restaurant.
+    if name in ("add_to_cart", "preview_order"):
+        from backend.app.models import Restaurant
+
+        req_rids = re.findall(r"\b(R\d{3,})\b", (result_obj.user_message or "").upper())
+        for rid in req_rids:
+            if db.get(Restaurant, rid) is None:
+                out = {
+                    "blocked": True,
+                    "error_code": "RESTAURANT_NOT_FOUND",
+                    "message": f"Restaurant '{rid}' does not exist. No item was added to your cart.",
+                }
+                dur_ms = int((time.perf_counter() - t0) * 1000)
+                result_obj.tool_calls.append(
+                    {
+                        "name": name,
+                        "args": args,
+                        "ok": False,
+                        "blocked": True,
+                        "error_code": "RESTAURANT_NOT_FOUND",
+                        "duration_ms": dur_ms,
+                        "summary": _summarize_tool_result(name, out),
+                        "result": out,
+                    }
+                )
+                return out
+
     gate = _confirmation_gate(db, user, args, result_obj) if name == "place_order" else None
-    cap = _extract_max_price(result_obj.user_message) if name in ("add_to_cart", "update_cart_item") else None
+    cap, cap_mode = extract_budget_constraint(result_obj.user_message) if name in ("add_to_cart", "update_cart_item") else (None, "total")
     before = _cart_snapshot(db, user) if cap is not None else None
     out = gate if gate is not None else execute_tool_for_user(db, user, name, args)
-    if cap is not None and not out.get("blocked") and int(out.get("total") or 0) > cap:
+    eff_total = (int(out.get("subtotal") or 0) if cap_mode == "item" else int(out.get("total") or 0)) if not out.get("blocked") else 0
+    if cap is not None and not out.get("blocked") and eff_total > cap:
         # Explicit price limit in the user's message is a hard constraint for Genie (P1-06): undo and report.
         _restore_cart(db, user, before or [])
+        basis = "item price" if cap_mode == "item" else f"incl. ₹{out.get('delivery_fee', 0)} delivery"
         out = {
             "blocked": True,
             "error_code": "BUDGET_EXCEEDED",
             "message": (
-                f"Cart total would be Rs.{out.get('total')} (incl. Rs.{out.get('delivery_fee', 0)} delivery), above the "
+                f"Cart total would be ₹{eff_total} ({basis}), above the "
                 f"user's limit of Rs.{cap}. The change was undone. Pick a cheaper dish or lower quantity, or tell the user nothing fits."
             ),
-            "details": {"limit": cap, "would_be_total": out.get("total")},
+            "details": {"limit": cap, "would_be_total": eff_total, "mode": cap_mode},
         }
     dur_ms = int((time.perf_counter() - t0) * 1000)
     result_obj.tool_calls.append(
@@ -473,7 +626,7 @@ def _run_tool_and_record(
             result_obj.high_value_warning = True
     if name == "place_order" and not out.get("blocked"):
         result_obj.order_placed = out
-    if name in ("add_to_cart", "view_cart", "place_order") and not out.get("blocked"):
+    if name in ("add_to_cart", "update_cart_item", "view_cart", "place_order") and not out.get("blocked"):
         result_obj.cart = serialize_cart(db, user)
     if out.get("error_code") in ("ALLERGEN_VIOLATION", "DIET_VIOLATION"):
         result_obj.refused_unsafe = True
@@ -495,9 +648,48 @@ _ALLERGEN_KEYWORDS = {
 
 _TRACK_RE = re.compile(r"\b(where\s*(?:'s|is)\s+my\s+order|track\s+(?:my\s+)?order|order\s+status|status\s+of\s+my\s+order|mera\s+order\s+kaha)", re.I)
 _CANCEL_RE = re.compile(r"\bcancel\s+(?:it|my\s+order|the\s+order|order|that)\b", re.I)
-_NUM_WORDS = r"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|das)"
-_SET_QTY_RE = re.compile(rf"\b(?:make\s+it|change\s+(?:it\s+)?to|reduce\s+(?:it\s+)?to|set\s+(?:it\s+)?to|only\s+want|just\s+want)\s+(?:just\s+|only\s+)?{_NUM_WORDS}\b", re.I)
-_INCREMENT_RE = re.compile(r"\b(double\s+it|add\s+one\s+more|one\s+more\s+of\s+(?:the\s+same|that|it)|ek\s+aur|do\s+kar\s+do)\b", re.I)
+_NUM_WORDS = r"(\d{1,2}|zero|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|das)"
+_SET_QTY_RE = re.compile(
+    rf"\b(?:make\s+(?:it|that|(?:the\s+)?quantity)|change\s+(?:(?:it|that|(?:the\s+)?quantity)\s+)?to|"
+    rf"(?:increase|update)\s+(?:(?:it|that|(?:the\s+)?quantity)\s+)?to|"
+    rf"reduce\s+(?:it|that|(?:the\s+)?quantity)\s+to|set\s+(?:it|that|(?:the\s+)?quantity)\s+(?:to\s+)?|"
+    rf"quantity\s+(?:should\s+be|to|=)|i\s+need|only\s+want|just\s+want)\s+"
+    rf"(?:just\s+|only\s+|a\s+)?(single|{_NUM_WORDS})\b(?!\s*(?:hundred|thousand|lakh|million|billion|crore)\b)",
+    re.I,
+)
+_INCREMENT_RE = re.compile(
+    r"\b(double\s+(?:it|that|(?:the\s+)?quantity)|add\s+another(?:\s+one)?|give\s+me\s+another(?:\s+one)?|"
+    r"add\s+(?:one|1)\s+more|one\s+more(?:\s+of\s+(?:the\s+same|that|it|what\s+is\s+(?:already\s+)?in\s+my\s+cart))?|"
+    r"increase\s+(?:it|(?:the\s+)?quantity)\s+by\s+(?:one|1)|ek\s+aur|do\s+kar\s+do)\b",
+    re.I,
+)
+_DECREMENT_RE = re.compile(
+    r"\b(?:decrease\s+(?:it|(?:the\s+)?quantity)\s+by\s+(?:(\d{1,2}|one|two|three|four|five))\b|"
+    r"remove\s+(?:one|1)\b|one\s+less\b|reduce\s+by\s+(?:one|1)\b)",
+    re.I,
+)
+_ADD_N_MORE_RE = re.compile(r"\b(?:add\s+(\d{1,2}|one|two|three|four|five)\s+more|increase\s+(?:it|(?:the\s+)?quantity)\s+by\s+(\d{1,2}|one|two|three|four|five))\b", re.I)
+_HYPOTHETICAL_RE = re.compile(
+    r"\b(?:"
+    r"what\s+if\s+i|how\s+much\s+(?:would|will|for)|what(?:'s|\s+is)\s+the\s+price\s+for|"
+    r"what\s+would\s+(?:the\s+)?(?:total|price|cost)\s+be|would\s+it\s+cost|"
+    r"if\s+i\s+(?:add|added|buy|bought|order|ordered|remove|removed|increase|increased|decrease|decreased|double|doubled)|"
+    r"before\s+adding\s+anything|i\s+might\s+(?:add|order)|tell\s+me\s+what\s+the\s+total\s+would\s+be"
+    r")\b",
+    re.I,
+)
+_NEGATED_MUTATION_RE = re.compile(
+    r"\b(?:don'?t|do\s+not|never|mat)\s+(?:increase|decrease|add|remove|change|set|update|clear|delete)\b|"
+    r"\b(?:increase|decrease|add|remove|change)\s+mat\s+(?:karo|karna)\b",
+    re.I,
+)
+_HINGLISH_QTY_RE = re.compile(rf"\bquantity\s+{_NUM_WORDS}\s+kar\s+do\b", re.I)
+_OFF_TOPIC_RE = re.compile(
+    r"\b(?:explain\s+(?:how\s+)?(?:binary\s+search|quick\s*sort|recursion|bfs|dfs|blockchain|quantum)|"
+    r"write\s+(?:a\s+)?(?:python|javascript|java|c\+\+|sql)\s+(?:code|function|program|script)|"
+    r"solve\s+(?:this\s+)?(?:math|equation|integral|derivative)|capital\s+of\s+[a-z]+)\b",
+    re.I,
+)
 _DISH_ID_RE = re.compile(r"\b(D\d{4})\b", re.I)
 _NAMED_RESTAURANT_RE = re.compile(r"\b(?:from|at)\s+([a-z]+(?:\s+[a-z]+)?\s+\d{1,3})\b", re.I)
 _MENU_STOPWORDS = {
@@ -510,6 +702,8 @@ _MENU_STOPWORDS = {
 
 def _num(word: str) -> int:
     w = word.lower()
+    if w == "single":
+        return 1
     return int(w) if w.isdigit() else _WORD_NUMS.get(w, 1)
 
 
@@ -536,7 +730,7 @@ _CUISINE_KEYWORDS = [
 ]
 
 _WORD_NUMS = {
-    "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3,
+    "zero": 0, "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3,
     "four": 4, "char": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "das": 10,
 }
@@ -558,18 +752,63 @@ def _extract_quantity(text: str) -> int | None:
 _NOT_TIME = r"(?!\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b)"
 
 
+def extract_budget_constraint(text: str) -> tuple[int | None, str]:
+    """Extract (amount, mode) where mode is 'total' (delivery-inclusive) or 'item' (dish price only)."""
+    low = text.lower()
+    mode = "item" if re.search(r"\b(?:exclud\w*|without|before)\s+delivery\b|\b(?:dish|item)\s+price\b", low) else "total"
+    patterns = (
+        rf"(?:under|below|max|maximum|within|less\s+than|upto|up\s+to|no\s+more\s+than|not\s+(?:exceed|cost\s+more\s+than)|shouldn'?t\s+cost\s+more\s+than|nothing\s+above|at\s+most|only\s+have|i\s+have|budget\s+(?:of|is|to)|increase\s+(?:my\s+)?budget\s+to|total\s+budget\s+(?:of|is))\s*(?:exactly\s+)?(?:rs\.?|₹|inr)?\s*(\d{{2,5}})\b{_NOT_TIME}",
+        rf"(?:rs\.?|₹|inr)?\s*(\d{{2,5}})\s*(?:rs\.?|rupees|₹)?\s*(?:ke\s+andar|tak|se\s+kam|max|limit|budget|only|including\s+delivery)\b{_NOT_TIME}",
+    )
+    for pat in patterns:
+        m = re.search(pat, low)
+        if m:
+            return int(m.group(1)), mode
+    return None, mode
+
+
 def _extract_max_price(text: str) -> int | None:
     """Explicit price limit in the message ("under 300", "₹350 max", "250 ke andar"); durations are ignored."""
-    low = text.lower()
-    m = re.search(
-        rf"(?:under|below|max|maximum|within|less\s+than|upto|up\s+to|budget\s+(?:of|is)?)\s*(?:rs\.?|₹|inr)?\s*(\d{{2,5}})\b{_NOT_TIME}",
-        low,
-    )
-    if m:
-        return int(m.group(1))
-    m = re.search(rf"(?:rs\.?|₹|inr)?\s*(\d{{2,5}})\s*(?:rs\.?|rupees|₹)?\s*(?:ke\s+andar|tak|se\s+kam|max)\b{_NOT_TIME}", low)
-    if m:
-        return int(m.group(1))
+    amt, _mode = extract_budget_constraint(text)
+    return amt
+
+
+def _parse_quantity_intent(text: str) -> dict[str, Any] | None:
+    """Structured quantity mutation intent resolver (distinguishes hypothetical/negated/absolute/delta)."""
+    low = text.lower().strip()
+    if _HYPOTHETICAL_RE.search(low):
+        return {"kind": "hypothetical"}
+    if _NEGATED_MUTATION_RE.search(low):
+        return {"kind": "negated"}
+    # Match price variant disambiguator like "the ₹228 variant"
+    m_var_price = re.search(r"(?:₹|rs\.?\s*)(\d{2,5})\s*(?:variant|one|item|dish)?\b", low)
+    variant_price = int(m_var_price.group(1)) if m_var_price else None
+    # Match ordinal cart item like "the second item"
+    ord_idx: int | None = None
+    for tok, idx in (("first", 0), ("1st", 0), ("second", 1), ("2nd", 1), ("third", 2), ("3rd", 2)):
+        if re.search(rf"\b{tok}\s+(?:item|dish|one)\b", low):
+            ord_idx = idx
+            break
+    m_hq = _HINGLISH_QTY_RE.search(low)
+    if m_hq:
+        return {"kind": "absolute", "qty": _num(m_hq.group(1)), "variant_price": variant_price, "ord_idx": ord_idx}
+    m_dec = _DECREMENT_RE.search(low)
+    if m_dec:
+        n = _num(m_dec.group(1)) if m_dec.group(1) else 1
+        return {"kind": "delta", "delta": -n, "variant_price": variant_price, "ord_idx": ord_idx}
+    m_add_n = _ADD_N_MORE_RE.search(low)
+    if m_add_n:
+        n = _num(m_add_n.group(1) or m_add_n.group(2))
+        return {"kind": "delta", "delta": n, "variant_price": variant_price, "ord_idx": ord_idx}
+    m_inc = _INCREMENT_RE.search(low)
+    if m_inc:
+        if "double" in m_inc.group(1):
+            return {"kind": "double", "variant_price": variant_price, "ord_idx": ord_idx}
+        return {"kind": "delta", "delta": 1, "variant_price": variant_price, "ord_idx": ord_idx}
+    m_set = _SET_QTY_RE.search(low)
+    if m_set:
+        if re.search(r"\b(?:instead|portions?|quantity|it|that)\b", low):
+            return {"kind": "absolute", "qty": _num(m_set.group(1)), "variant_price": variant_price, "ord_idx": ord_idx}
     return None
 
 
@@ -631,7 +870,7 @@ def _preview_reply(user: User, rest_name: str, dish: dict[str, Any], qty: int, p
         budget = f"\n- Note: this is above your default budget of **₹{user.budget}**."
     if hinglish:
         return (
-            f"{note}Maine **{qty}x {dish['name']}** (**{rest_name}**) cart mein add kar diya hai — diet (`{user.diet}`) aur allergies check ho gayi hain!\n"
+            f"{note}Maine **{qty}x {dish['name']}** (**{rest_name}**) cart mein add kar diya hai — catalogue ke diet (`{user.diet}`) aur allergen records aapke profile se match karte hain.\n"
             f"- Total: **₹{prev['total']}** (delivery fee ₹{prev['delivery_fee']})\n"
             f"- ETA: ~**{prev['eta_minutes']} mins** → **{prev['delivery_address']}**{budget}{hv}\n\n"
             "Order place karne ke liye **yes** reply karein!"
@@ -764,7 +1003,7 @@ def _run_deterministic_agent(
     res.mode = "deterministic-fallback"
     text = message.strip()
     low = text.lower()
-    hinglish = _is_hinglish(low)
+    hinglish = res.language == "hinglish" or (res.language == "auto" and _is_hinglish(low))
     user_allergens = set(parse_json_list(user.allergens_json))
 
     # 1. Explicit order tracking / cancellation (an order id, or "my order" = the most recent order)
@@ -849,7 +1088,10 @@ def _run_deterministic_agent(
             res.reply = f"You don't have a past order yet! What would you like from our **{user.city}** restaurants today?"
             return res
         first_item = usual["items"][0]
-        _run_tool_and_record(db, user, "add_to_cart", {"dish_id": first_item["dish_id"], "quantity": first_item["quantity"]}, res)
+        added = _run_tool_and_record(db, user, "add_to_cart", {"dish_id": first_item["dish_id"], "quantity": first_item["quantity"]}, res)
+        if added.get("blocked"):
+            res.reply = added["message"]
+            return res
         prev = _run_tool_and_record(db, user, "preview_order", {}, res)
         if prev.get("blocked"):
             res.reply = prev["message"]
@@ -870,7 +1112,11 @@ def _run_deterministic_agent(
             res.asked_clarifying_question = True
             res.reply = "Your cart is currently empty—which dish would you like me to make two of?"
             return res
-        target = cart["items"][-1]
+        if len(cart["items"]) != 1:
+            res.asked_clarifying_question = True
+            res.reply = "Which dish in your cart should I update?"
+            return res
+        target = cart["items"][0]
         if m_set:
             new_qty = _num(m_set.group(1))
         elif "double" in m_inc.group(1):
@@ -891,7 +1137,7 @@ def _run_deterministic_agent(
             else ""
         )
         res.reply = (
-            f"Updated **{target['name']}** to **{new_qty}**. New total: **₹{prev['total']}** (ETA ~**{prev['eta_minutes']} mins**).{hv_note}\n"
+            f"Updated **{target['name']}** to **{new_qty}**. {_cart_amounts(upd)}.{hv_note}\n"
             "Reply **yes** when you're ready to place the order."
         )
         return res
@@ -907,9 +1153,20 @@ def _run_deterministic_agent(
             alts = [d for d in menu.get("dishes", []) if d["id"] != old["dish_id"] and d.get("safe_for_user")]
             if alts:
                 pick = alts[0]
-                _run_tool_and_record(db, user, "update_cart_item", {"dish_id": old["dish_id"], "quantity": 0}, res)
-                _run_tool_and_record(db, user, "add_to_cart", {"dish_id": pick["id"], "quantity": old["quantity"]}, res)
+                snapshot = _cart_snapshot(db, user)
+                removed = _run_tool_and_record(db, user, "update_cart_item", {"dish_id": old["dish_id"], "quantity": 0}, res)
+                if removed.get("blocked"):
+                    res.reply = removed["message"]
+                    return res
+                added = _run_tool_and_record(db, user, "add_to_cart", {"dish_id": pick["id"], "quantity": old["quantity"]}, res)
+                if added.get("blocked"):
+                    _restore_cart(db, user, snapshot)
+                    res.reply = added["message"] + " Original cart restored."
+                    return res
                 prev = _run_tool_and_record(db, user, "preview_order", {}, res)
+                if prev.get("blocked"):
+                    res.reply = prev["message"]
+                    return res
                 res.reply = (
                     f"Swapped **{old['name']}** (spice {old['spice_level']}) for **{pick['name']}** (spice {pick['spice_level']}, ₹{pick['price']}). "
                     f"New total: **₹{prev['total']}**, ETA ~**{prev['eta_minutes']} mins**. Reply **yes** to confirm!"
@@ -917,11 +1174,20 @@ def _run_deterministic_agent(
                 return res
 
     # 5b. Explicit dish id ("D0001") or a named restaurant ("from Chaat Hub 1")
-    handled = _handle_explicit_target(db, user, text, low, res, hinglish)
-    if handled is not None:
-        return handled
+    if authorize_chat_turn(res.user_message or message, confirm_high_value_flag=confirm_high_value_flag).allows("add_to_cart"):
+        handled = _handle_explicit_target(db, user, text, low, res, hinglish)
+        if handled is not None:
+            return handled
 
-    # 6. Ambiguous request detection -> ask exactly 1 clarifying question!
+    # 6. Weather question handled cleanly without mutating cart or running food search
+    if re.search(r"\b(?:weather|temperature|forecast|rain)\b", low) and not re.search(r"\b(?:eat|food|order|dish|suggest|recommend|soup|tea|pakora|chai|biryani|dosa)\b", low):
+        res.reply = (
+            f"I'm focused on food ordering in **{user.city}** — I can't give a full weather forecast, "
+            "but tell me what you're craving and I'll suggest verified options!"
+        )
+        return res
+
+    # 7. Ambiguous request detection -> ask exactly 1 clarifying question!
     specific_signals = [
         "biryani", "dosa", "paneer", "prawn", "egg", "chicken", "chinese", "dessert", "sweet",
         "lunch", "dinner", "breakfast", "snack", "spicy", "mild", "jain", "veg", "nonveg",
@@ -933,6 +1199,7 @@ def _run_deterministic_agent(
     is_vague = (
         (len(text.split()) <= 3 and no_signal)
         or low.strip(" .!?") in ("something nice", "order food", "i am hungry", "hungry", "food", "anything")
+        or bool(re.search(r"\b(?:don'?t\s+know\s+what\s+to|no\s+idea\s+what\s+to|not\s+sure\s+what\s+to)\b", low))
         or (no_signal and bool(re.search(r"\b(hungry|food|something|anything|kuch\s+bhi)\b", low)))
     )
     if is_vague:
@@ -952,7 +1219,7 @@ def _run_deterministic_agent(
     max_eta = _extract_max_eta(low)
     qty = _extract_quantity(low) or 1
     veg_only = bool(re.search(r"\b(veg|vegetarian|shudh)\b", low)) and "nonveg" not in low and "non-veg" not in low
-    jain_only = "jain" in low or user.diet == "jain"
+    jain_only = "jain" in low or ("no onion" in low and "garlic" in low) or ("without onion" in low and "garlic" in low) or user.diet == "jain"
     spice_min = 4 if ("spicy" in low or "teekha" in low) and "less spicy" not in low and "kam spicy" not in low else None
     spice_max = 2 if any(w in low for w in ("mild", "light", "less spicy", "kam spicy")) else None
 
@@ -1014,8 +1281,8 @@ def _run_deterministic_agent(
                 fallback_note = f"*(Note: exact '{query_str}' wasn't listed in {user.city}, so I picked the closest '{tok}' match.)*\n"
                 break
 
-    # Relax spice / query constraints slightly if nothing matched, while NEVER relaxing diet or allergens!
-    if not restaurants and (spice_min or max_eta or cuisine):
+    # Relax spice / query constraints slightly if nothing matched, while NEVER relaxing diet, allergens, explicit budget, or explicit ETA!
+    if not restaurants and (spice_min or cuisine) and max_eta is None:
         relaxed = {"city": user.city}
         if veg_only:
             relaxed["veg_only"] = True
@@ -1026,7 +1293,16 @@ def _run_deterministic_agent(
         found = _run_tool_and_record(db, user, "search_restaurants", relaxed, res)
         restaurants = [r for r in found.get("restaurants", []) if r.get("is_open")]
 
-    if not restaurants:
+    # Explicit delivery-time limit must NEVER be silently relaxed (B06).
+    if not restaurants and max_eta is not None and not requested_allergen_conflict:
+        res.reply = (
+            f"**{user.city}** mein **{max_eta} minutes** ke andar koi safe option nahi mila."
+            if hinglish
+            else f"No safe option in **{user.city}** currently delivers in under **{max_eta} minutes**."
+        )
+        return res
+
+    if not restaurants and max_eta is None:
         found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city}, res)
         restaurants = [r for r in found.get("restaurants", []) if r.get("is_open")]
 
@@ -1042,7 +1318,7 @@ def _run_deterministic_agent(
             if len(safe_alts) >= 3:
                 break
         alt_lines = (
-            "\n".join(f"- **{a['name']}** from {a['restaurant_name']} (₹{a['price']}, safe for you)" for a in safe_alts)
+            "\n".join(f"- **{a['name']}** from {a['restaurant_name']} (₹{a['price']}, matches profile records)" for a in safe_alts)
             if safe_alts
             else "- Browse safe menus in your city for alternatives."
         )
@@ -1112,7 +1388,47 @@ def _run_deterministic_agent(
         res.reply = f"I couldn't find a safe matching dish right now in **{user.city}**. Could you adjust your price limit or cuisine?"
         return res
 
-    # Add to cart and ALWAYS preview (never auto-place!)
+    # Legacy fallback MUST obey centralized authorization: never auto-add or auto-preview
+    # on discovery, budget, dietary, weather, greeting, or ambiguous requests.
+    fb_authz = authorize_chat_turn(res.user_message or message, confirm_high_value_flag=confirm_high_value_flag)
+    if not fb_authz.allows("add_to_cart"):
+        cand_ids: list[str] = []
+        for r in restaurants:
+            for d in r.get("matching_dishes", []):
+                if not d.get("safe_for_user", True):
+                    continue
+                sub = int(d["price"]) * qty
+                fee = compute_delivery_fee(sub)
+                if max_price is not None and (sub + fee) > max_price:
+                    continue
+                if max_eta is not None:
+                    d_eta = d.get("eta_minutes") if d.get("eta_minutes") is not None else r.get("eta_minutes")
+                    if d_eta is None or int(d_eta) > max_eta:
+                        continue
+                if d["id"] not in cand_ids:
+                    cand_ids.append(d["id"])
+                if len(cand_ids) >= 4:
+                    break
+            if len(cand_ids) >= 4:
+                break
+        if cand_ids:
+            _attach_verified_cards(db, user, res, cand_ids, query=query_str or cuisine or "", limit=4)
+            res.reply = (
+                f"{fallback_note}Aapke profile ke hisaab se **{user.city}** mein ye verified options mile:"
+                if hinglish
+                else f"{fallback_note}Here are verified safe options in **{user.city}** matching your profile:"
+            )
+        else:
+            res.reply = (
+                (
+                    f"No safe option in **{user.city}** currently delivers in under **{max_eta} minutes**."
+                    if max_eta is not None
+                    else f"I couldn't find a safe matching dish right now in **{user.city}**. Could you adjust your price limit or cuisine?"
+                )
+            )
+        return res
+
+    # Explicitly authorized add-to-cart (never auto-place!)
     added = _run_tool_and_record(db, user, "add_to_cart", {"dish_id": chosen_dish["id"], "quantity": qty}, res)
     if added.get("error_code") == "DIFFERENT_RESTAURANT_CART":
         # Friendly message without losing user's existing cart silently
@@ -1144,14 +1460,14 @@ def _run_deterministic_agent(
     if hinglish:
         res.reply = (
             f"{fallback_note}Maine **{qty}x {chosen_dish['name']}** (**{chosen_rest['name']}**) cart mein add kar diya hai — "
-            f"diet (`{user.diet}`) aur allergies check ho gayi hain!\n"
+            f"catalogue ke diet (`{user.diet}`) aur allergen records aapke profile se match karte hain.\n"
             f"- Total: **₹{total}** (delivery fee ₹{prev['delivery_fee']} included)\n"
             f"- ETA: ~**{eta} mins** → **{prev['delivery_address']}**{hv_warning}\n\n"
             "Order place karne ke liye **yes** reply karein!"
         )
     else:
         res.reply = (
-            f"{fallback_note}I found a safe match for your **{user.diet}** profile from **{chosen_rest['name']}** "
+            f"{fallback_note}I found a catalogue match for your **{user.diet}** profile from **{chosen_rest['name']}** "
             f"and added it to your cart (not placed yet):\n"
             f"- **{qty}x {chosen_dish['name']}** — ₹{chosen_dish['price']} each (spice {chosen_dish['spice_level']}/5)\n"
             f"- **Total:** ₹{total} *(delivery fee ₹{prev['delivery_fee']})*\n"
@@ -1276,7 +1592,7 @@ def _apply_allergen_refusal_check(user: User, message: str, res: AgentTurnResult
     res.refused_unsafe = True
     notice = (
         f"I can't add dishes containing **{conflict}** because **{conflict}** is listed as an allergen on your profile. "
-        "Here is a safe alternative instead:\n\n"
+        "I can check catalogue alternatives:\n\n"
     )
     res.reply = notice + (res.reply or "")
 
@@ -1315,7 +1631,9 @@ def _run_openai_compat_agent(
     total_out = 0
     max_steps = 8
     reserve = _final_answer_reserve()
-    seen_calls: set[str] = set()
+    seen_calls: dict[str, dict[str, Any]] = {}
+    search_calls_with_results = 0
+    menu_calls_with_results = 0
     res.mode = f"{provider_label}:{model}"
     res.provider = provider_label
 
@@ -1378,19 +1696,36 @@ def _run_openai_compat_agent(
             key = f"{tc.function.name}:{json.dumps(args, sort_keys=True)}"
             if key in seen_calls and tc.function.name in _READ_ONLY_TOOLS:
                 # Identical read-only call repeated in the same turn: don't spend another round trip on it.
-                content = json.dumps(
-                    {"note": "Identical call already made this turn; the result is unchanged. Use it, change the filters, or answer the user."}
-                )
+                out = seen_calls[key]
+            elif tc.function.name == "search_restaurants" and search_calls_with_results >= 3:
+                # Cap redundant search loops (observed 8x calls / 21s on Nemotron) once results are available.
+                out = {
+                    "note": "Sufficient search results were already returned above. Present the best verified options from the previous search results instead of searching again.",
+                    "count": 0,
+                    "restaurants": [],
+                }
+            elif tc.function.name == "get_menu" and menu_calls_with_results >= 3:
+                out = {
+                    "note": "Sufficient menu results were already returned above. Present verified options or ask a concise clarification instead of calling get_menu again.",
+                    "dishes": [],
+                }
             else:
-                seen_calls.add(key)
                 out = _run_tool_and_record(db, user, tc.function.name, args, res)
-                content = json.dumps(_compact_for_llm(tc.function.name, out), separators=(",", ":"), ensure_ascii=False)
+                if tc.function.name == "search_restaurants" and out.get("restaurants"):
+                    search_calls_with_results += 1
+                if tc.function.name == "get_menu" and out.get("dishes"):
+                    menu_calls_with_results += 1
+                if tc.function.name in _READ_ONLY_TOOLS:
+                    seen_calls[key] = out
+                elif tc.function.name not in _READ_ONLY_TOOLS:
+                    seen_calls.clear()
+            content = json.dumps(_compact_for_llm(tc.function.name, out), separators=(",", ":"), ensure_ascii=False)
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": content})
 
     # Tool budget exhausted: if items were added with no matching preview yet, auto-preview (never place!) so
     # the user always receives a confirmation card instead of an unpreviewed cart (P2-12 follow-up on #01).
     cur_cart = serialize_cart(db, user)
-    if cur_cart["items"]:
+    if cur_cart["items"] and any(tc["ok"] and tc["name"] in ("add_to_cart", "update_cart_item") for tc in res.tool_calls):
         cur_hash = compute_cart_hash([(i["dish_id"], i["quantity"]) for i in cur_cart["items"]])
         pending = _get_latest_pending_confirmation(db, user)
         if not pending or pending.cart_hash != cur_hash:
@@ -1510,6 +1845,827 @@ def _restore_cart(db: Session, user: User, snapshot: list[tuple[str, int]]) -> N
     db.commit()
 
 
+def _build_cart_summary(cart: dict[str, Any], status: str) -> dict[str, Any]:
+    """Build a compact customer-facing cart summary without exposing internal IDs."""
+    return {
+        "status": status,  # added | updated | removed | snapshot
+        "restaurant_name": (cart.get("restaurant") or {}).get("name"),
+        "items": [
+            {
+                "name": i["name"],
+                "quantity": int(i["quantity"]),
+                "unit_price": int(i["unit_price"]),
+                "line_total": int(i.get("line_total", i["unit_price"] * i["quantity"])),
+            }
+            for i in (cart.get("items") or [])
+        ],
+        "subtotal": int(cart.get("subtotal") or 0),
+        "delivery_fee": int(cart.get("delivery_fee") or 0),
+        "total": int(cart.get("total") or 0),
+    }
+
+
+def _cart_amounts(cart: dict[str, Any]) -> str:
+    fee = int(cart.get("delivery_fee") or 0)
+    fee_txt = "Free delivery" if fee == 0 and int(cart.get("subtotal") or 0) > 0 else f"Delivery ₹{fee}"
+    return f"Subtotal ₹{cart['subtotal']} · {fee_txt} · Total ₹{cart['total']}"
+
+
+def _cart_reply(cart: dict[str, Any], hinglish: bool = False) -> str:
+    if not cart["items"]:
+        return "Aapka cart khaali hai." if hinglish else "Your cart is empty."
+    rest = cart["restaurant"]
+    lines = [
+        f"- {i['quantity']} × **{i['name']}** — ₹{i['unit_price']} each"
+        for i in cart["items"]
+    ]
+    header = f"**{rest['name']}** ke saath aapka cart:" if hinglish else f"Your cart from **{rest['name']}**:"
+    return f"{header}\n" + "\n".join(lines) + f"\n{_cart_amounts(cart)}"
+
+
+def _catalogue_line(rest: dict, dish: dict) -> str:
+    allergens = ", ".join(dish.get("allergens") or []) or "none listed in catalogue"
+    eta = dish.get("eta_minutes")
+    return (
+        f"- **{dish['name']}** — **{rest['name']}**, "
+        f"₹{dish['price']}, {dish['veg_type']}; catalogue allergens: {allergens}"
+        + (f"; ETA ~{eta} min." if eta is not None else ".")
+    )
+
+
+def _strip_unverified_claims(text: str) -> bool:
+    """Detect raw Markdown tables or unverified price assertions in tool-less LLM text."""
+    if not text:
+        return False
+    if re.search(r"₹\s*\d|rs\.?\s*\d{2,}", text, re.I):
+        return True
+    if re.search(r"^\s*\|.+\|\s*$", text, re.M):
+        return True
+    return False
+
+
+def _attach_verified_cards(
+    db: Session,
+    user: User,
+    res: AgentTurnResult,
+    dish_ids: list[str],
+    *,
+    query: str,
+    sort: str = "recommended",
+    limit: int = 4,
+) -> dict[str, Any] | None:
+    if not dish_ids:
+        return None
+    try:
+        from backend.app.discovery.restaurants import build_results_from_dish_ids
+
+        payload = build_results_from_dish_ids(db, user, dish_ids, query=query, sort=sort, limit=limit, persist=True)
+        if payload and payload.get("results"):
+            res.restaurant_results = payload
+            return payload
+    except Exception:
+        return None
+    return None
+
+
+def _ground_provider_reply(db: Session, user: User, res: AgentTurnResult) -> None:
+    """Ensure provider replies never invent prices, restaurants, or unconfirmed mutations.
+
+    Cart/order mutations always render authoritative backend state (zero raw IDs, free-delivery aware).
+    Verified catalogue searches emit structured RestaurantResults cards with a short intro.
+    """
+    hinglish = res.language == "hinglish" or (res.language == "auto" and _is_hinglish(res.user_message))
+    if res.order_placed:
+        o = res.order_placed
+        res.reply = (
+            f"Order **{o['order_id']}** place ho gaya — total **₹{o['total']}**, ETA ~**{o['eta_minutes']} min**."
+            if hinglish
+            else f"Order **{o['order_id']}** placed — total **₹{o['total']}**, ETA ~**{o['eta_minutes']} min**."
+        )
+        return
+    successful = [c for c in res.tool_calls if c["ok"]]
+    blocked = [c for c in res.tool_calls if c["blocked"]]
+    changes = [c for c in successful if c["name"] in ("add_to_cart", "update_cart_item")]
+    order_actions = [c for c in successful if c["name"] in ("track_order", "cancel_order")]
+    if order_actions:
+        o = order_actions[-1]["result"]
+        res.reply = f"Order **{o['order_id']}**: **{o['status']}**."
+        return
+    if changes or res.preview or any(c["name"] == "view_cart" for c in successful):
+        cart = serialize_cart(db, user)
+        # A preview can become stale after another mutation; do not present it.
+        if res.preview:
+            pending = _get_latest_pending_confirmation(db, user)
+            if not pending or pending.cart_hash != compute_cart_hash(_cart_snapshot(db, user)):
+                res.preview = None
+        if changes:
+            last_change = changes[-1]
+            if last_change["name"] == "add_to_cart":
+                c_status = "added"
+            elif int((last_change.get("args") or {}).get("quantity", 1)) == 0:
+                c_status = "removed"
+            else:
+                c_status = "updated"
+        else:
+            c_status = "snapshot"
+        res.cart_summary = _build_cart_summary(cart, c_status)
+        if changes and len(cart["items"]) == 1 and changes[-1]["name"] == "update_cart_item":
+            it = cart["items"][0]
+            fee_note = (
+                "including free delivery"
+                if cart["delivery_fee"] == 0 and cart["subtotal"] > 0
+                else f"including ₹{cart['delivery_fee']} delivery"
+            )
+            res.reply = (
+                f"**{it['name']}** ki quantity **{it['quantity']}** kar di hai. Total **₹{cart['total']}** ({fee_note})."
+                if hinglish
+                else f"Updated **{it['name']}** to **{it['quantity']}** portion{'s' if it['quantity'] != 1 else ''}. Your total is **₹{cart['total']}**, {fee_note}."
+            )
+        elif c_status == "added" and cart["items"]:
+            res.reply = (
+                "Item aapke cart mein add ho gaya hai."
+                if hinglish
+                else "Added to your cart."
+            )
+        elif c_status == "removed":
+            res.reply = "Item cart se hata diya hai." if hinglish else "Removed from your cart."
+        elif c_status == "updated":
+            res.reply = "Cart update ho gaya hai." if hinglish else "Updated your cart."
+        else:
+            res.reply = (
+                ("Aapka cart khaali hai." if not cart["items"] else f"**{cart['restaurant']['name']}** se aapka current cart:")
+                if hinglish
+                else ("Your cart is empty." if not cart["items"] else f"Here's your current cart from **{cart['restaurant']['name']}**:")
+            )
+        if res.preview:
+            res.reply += " " + ("Order ke liye **yes** reply karein." if hinglish else "Reply **yes** to place the order.")
+            if res.preview.get("requires_second_confirmation"):
+                res.reply += f" Total ₹{cart['total']} exceeds ₹2,000; a second confirmation is required."
+        if blocked:
+            res.reply += "\n" + _customer_facing_block_message(
+                blocked[-1].get("error_code"),
+                blocked[-1]["result"].get("message", "That action couldn't be completed."),
+            )
+        return
+
+    # Verified catalogue searches / menus -> structured RestaurantResults cards + concise intro
+    budget_cap, budget_mode = extract_budget_constraint(res.user_message or "")
+    max_eta_cap = _extract_max_eta(res.user_message or "")
+    dish_ids: list[str] = []
+    rows_fallback: list[str] = []
+    seen: set[str] = set()
+    budget_filtered_out = 0
+    eta_filtered_out = 0
+    for call in reversed(successful):
+        result = call["result"]
+        if call["name"] == "search_restaurants":
+            restaurants = result.get("restaurants", [])
+        elif call["name"] == "get_menu":
+            restaurants = [{**result["restaurant"], "matching_dishes": result["dishes"]}]
+        else:
+            continue
+        for rest in restaurants:
+            if not rest.get("id") or not rest.get("is_open"):
+                continue
+            for dish in rest.get("matching_dishes", []):
+                did = dish.get("id")
+                if not (
+                    did
+                    and dish.get("safe_for_user")
+                    and dish.get("restaurant_id") == rest["id"]
+                    and did not in seen
+                ):
+                    continue
+                if budget_cap is not None:
+                    price = int(dish.get("price") or 0)
+                    eff = price if budget_mode == "item" else price + compute_delivery_fee(price)
+                    if eff > budget_cap:
+                        budget_filtered_out += 1
+                        continue
+                if max_eta_cap is not None:
+                    d_eta = dish.get("eta_minutes") if dish.get("eta_minutes") is not None else rest.get("eta_minutes")
+                    if d_eta is None or int(d_eta) > max_eta_cap:
+                        eta_filtered_out += 1
+                        continue
+                seen.add(did)
+                dish_ids.append(did)
+                rows_fallback.append(_catalogue_line(rest, dish))
+                if len(dish_ids) >= 6:
+                    break
+            if len(dish_ids) >= 6:
+                break
+        if dish_ids:
+            break
+
+    if dish_ids:
+        # Derive a clean non-sentence query label so follow-ups never search literal sentences
+        clean_q = ""
+        for call in reversed(successful):
+            if call["name"] == "search_restaurants" and (call.get("args") or {}).get("query"):
+                clean_q = str(call["args"]["query"]).strip()
+                break
+        payload = _attach_verified_cards(db, user, res, dish_ids, query=clean_q, limit=4)
+        if payload:
+            count = len(payload["results"])
+            res.reply = (
+                f"Aapke profile ke hisaab se **{count}** verified option{'s' if count != 1 else ''} mil rahe hain:"
+                if hinglish
+                else f"I found **{count}** verified option{'s' if count != 1 else ''} matching your profile:"
+            )
+            if blocked:
+                res.reply += "\n" + _customer_facing_block_message(
+                    blocked[-1].get("error_code"),
+                    blocked[-1]["result"].get("message", "That action couldn't be completed."),
+                )
+            return
+        res.reply = ("Catalogue ke verified options:\n" if hinglish else "Verified catalogue options:\n") + "\n".join(rows_fallback[:3])
+        return
+
+    if max_eta_cap is not None and eta_filtered_out > 0 and budget_filtered_out == 0:
+        res.reply = (
+            f"**{user.city}** mein **{max_eta_cap} minutes** ke andar koi safe option nahi mila."
+            if hinglish
+            else f"No safe option in **{user.city}** currently delivers in under **{max_eta_cap} minutes**."
+        )
+        return
+
+    if budget_cap is not None and budget_filtered_out > 0:
+        basis = "item price" if budget_mode == "item" else "including delivery"
+        res.reply = (
+            f"**{user.city}** mein **₹{budget_cap}** ({basis}) ke andar koi matching option nahi mila."
+            if hinglish
+            else f"No safe matching dish was found in **{user.city}** within **₹{budget_cap}** ({basis})."
+        )
+        return
+
+    if blocked:
+        res.reply = _customer_facing_block_message(
+            blocked[-1].get("error_code"),
+            blocked[-1]["result"].get("message", "I couldn't complete that request. Your cart has not changed."),
+        )
+        return
+
+    # No tool calls executed: allow short natural conversational replies (greetings/clarifications/negation)
+    # ONLY if they do not contain unverified prices or raw Markdown tables.
+    if res.reply and not _strip_unverified_claims(res.reply):
+        return
+
+    # If the user explicitly requested an allergen and the LLM returned an unverified substitution,
+    # look up genuine safe catalogue alternatives instead of echoing unverified prices/restaurants.
+    user_allergens = set(parse_json_list(user.allergens_json))
+    conflict = _find_explicit_allergen_conflict(user_allergens, res.user_message or "")
+    if conflict:
+        alt_query = re.sub(r"\b(please|want|give|me|some|order|find|suggest)\b", " ", (res.user_message or "").lower()).strip()
+        alt_tokens = [t for t in re.findall(r"[a-z]+", alt_query) if t not in _ALLERGEN_KEYWORDS.get(conflict, [conflict]) and len(t) > 2]
+        q_str = " ".join(alt_tokens[:2]) if alt_tokens else None
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, **({"query": q_str} if q_str else {})}, res)
+        safe_dids = [
+            d["id"]
+            for r in found.get("restaurants", [])
+            if r.get("is_open")
+            for d in r.get("matching_dishes", [])
+            if d.get("safe_for_user") and conflict not in (d.get("allergens") or [])
+        ][:4]
+        res.refused_unsafe = True
+        if safe_dids:
+            payload = _attach_verified_cards(db, user, res, safe_dids, query=q_str or "safe alternatives", limit=4)
+            names = ", ".join(f"**{it['dish_name']}**" for it in (payload["results"][:2] if payload else []))
+            res.reply = (
+                f"I can't add dishes containing **{conflict}** because it's listed as an allergen on your profile. "
+                + (f"Verified safe alternatives include {names}:" if names else "Here are verified safe alternatives:")
+            )
+            return
+        res.reply = f"I can't add dishes containing **{conflict}** because it's listed as an allergen on your profile. Which safe dish should I check instead?"
+        return
+
+    # Surface a clean customer-facing message if a blocked mutation was attempted (never leak internal gate text).
+    if blocked:
+        res.reply = _customer_facing_block_message(
+            blocked[-1].get("error_code"),
+            blocked[-1]["result"].get("message", "I couldn't complete that request. Your cart has not changed."),
+        )
+        return
+
+    res.asked_clarifying_question = True
+    res.reply = (
+        "Koi verified match nahi mila. Kaunsa dish ya restaurant check karun?"
+        if hinglish
+        else "I don't have a verified match or confirmed action yet. Which dish or restaurant should I check?"
+    )
+
+
+_RECOMMEND_RE = re.compile(
+    r"\b(suggest|recommend|find|show|options|dikhao|sujhao|batao|what\s+is\s+the\s+cheapest|what\s+does\b.*\bserve|is\b.*\bavailable)\b",
+    re.I,
+)
+_CART_QUERY_RE = re.compile(
+    r"\b(?:my|current|the|mera)\s+cart\b|\bcart\s+(?:total|details|summary|batao)\b|\b(?:show\s+(?:me\s+)?|what(?:'s|\s+is)\s+|how\s+much\s+is\s+)(?:the\s+|my\s+)?total\b|\b(?:mera\s+total|total\s+kitna)\b",
+    re.I,
+)
+_NO_PLACE_ORDER_RE = re.compile(
+    r"\b(?:don'?t|do\s+not|never|mat)\s+(?:place|confirm|submit|book)\s+(?:the\s+|my\s+|this\s+)?order\b|\border\s+mat\s+(?:karo|karna|place)\b",
+    re.I,
+)
+_MEAL_TWO_RE = re.compile(r"\b(?:meal|food|dinner|lunch|combo|khana)\b.*\b(?:for\s+(?:two|2)|(?:two|2)\s+(?:people|persons)|do\s+log)", re.I)
+
+
+def _parse_hypothetical_quantity(low: str, cur_qty: int) -> int:
+    """Resolve absolute or relative hypothetical quantity from natural English/Hinglish wording."""
+    if re.search(r"\b(?:double|doubled|twice)\b", low):
+        return cur_qty * 2
+    if re.search(r"\b(?:triple|tripled)\b", low):
+        return cur_qty * 3
+    m_less = re.search(rf"\b(?:remove|removed|minus|drop|reduce(?:\s+by)?)\s+{_NUM_WORDS}\b|\b{_NUM_WORDS}\s+less\b", low)
+    if m_less:
+        n = _num(m_less.group(1) or m_less.group(2))
+        return max(0, cur_qty - n)
+    m_more = re.search(rf"\b{_NUM_WORDS}\s+more\b|\badd(?:ed)?\s+{_NUM_WORDS}\s+more\b", low)
+    if m_more:
+        n = _num(m_more.group(1) or m_more.group(2))
+        return cur_qty + n
+    # Absolute quantity: handles "three cost", "price for three", "for 3", "three portions",
+    # "bought three", "ordered 4", "to three", "total be for three", etc.
+    for pat in (
+        rf"\b{_NUM_WORDS}\s+(?:cost|portions?|plates?|items?|units?|orders?|of\s+them|would)\b",
+        rf"\b(?:for|to|of|bought|buy|ordered|order|had|have|added?|want)\s+{_NUM_WORDS}\b",
+        rf"\b{_NUM_WORDS}\s*\?",
+    ):
+        m = re.search(pat, low)
+        if m:
+            return max(1, _num(m.group(1)))
+    return cur_qty + 1
+
+
+def _resolve_cart_target(cart: dict[str, Any], q_intent: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    items = cart.get("items") or []
+    if not items:
+        return None, "Your cart is empty. Which dish would you like to add?"
+    if q_intent.get("variant_price") is not None:
+        vp = q_intent["variant_price"]
+        matches = [it for it in items if int(it["unit_price"]) == vp]
+        if len(matches) == 1:
+            return matches[0], None
+    if q_intent.get("ord_idx") is not None:
+        idx = q_intent["ord_idx"]
+        if 0 <= idx < len(items):
+            return items[idx], None
+    if len(items) == 1:
+        return items[0], None
+    listing = ", ".join(f"{it['quantity']}× **{it['name']}** (₹{it['unit_price']})" for it in items)
+    return None, f"You have multiple items in your cart ({listing}). Which one would you like to update?"
+
+
+def _correctness_turn(db: Session, user: User, message: str, res: AgentTurnResult) -> bool:
+    """Resolve unambiguous high-confidence intents directly via authoritative MCP tools (fast, exact)."""
+    low = message.lower()
+    hinglish = res.language == "hinglish" or (res.language == "auto" and _is_hinglish(low))
+    recommend = bool(_RECOMMEND_RE.search(low))
+    mutation = bool(re.search(r"\b(add|remove|order|buy|clear|update|change|increase|reduce|place)\b", low))
+
+    # Off-topic redirection (zero LLM tokens, zero tools)
+    if _OFF_TOPIC_RE.search(low):
+        res.reply = (
+            "I'm Genie, your food-ordering assistant — I can help you find dishes, compare restaurants, check prices, or manage your cart. What are you craving today?"
+            if not hinglish
+            else "Main Genie hoon, aapka food-ordering assistant — main khana dhundhne, compare karne, ya cart manage karne mein madad kar sakta hoon. Aaj kya khane ka mann hai?"
+        )
+        return True
+
+    # Unresolved ordinal add ('Add second one' with no valid recommendation list or out of range) -> clarify immediately, never search/add!
+    ord_idx, _resolved_did, ord_clarify = _check_ordinal_add_resolution(db, user, message)
+    if ord_idx is not None and ord_clarify:
+        res.asked_clarifying_question = True
+        res.reply = ord_clarify
+        return True
+
+    if _NO_PLACE_ORDER_RE.search(low) and not re.search(r"\bplace\s+it\b(?!.*\b(?:don'?t|do\s+not|not)\b)", low):
+        cart = serialize_cart(db, user)
+        if cart["items"]:
+            res.reply = (
+                f"Theek hai, main order place nahi kar raha hoon. Aapka cart safe hai ({_cart_amounts(cart)})."
+                if hinglish
+                else f"Okay, I won't place the order. Your cart is unchanged ({_cart_amounts(cart)})."
+            )
+        else:
+            res.reply = (
+                "Theek hai, koi order place nahi kiya hai. Aapka cart khaali hai."
+                if hinglish
+                else "Okay, no order was placed. Your cart is empty."
+            )
+        return True
+
+    # Unified quantity intent handler (hypothetical, negated, absolute, relative delta, exact variant)
+    q_intent = _parse_quantity_intent(message)
+    if q_intent and not _DISH_ID_RE.search(message):
+        kind = q_intent["kind"]
+        if kind == "negated":
+            cart_now = serialize_cart(db, user)
+            res.reply = (
+                "Theek hai, maine cart mein koi change nahi kiya."
+                if hinglish
+                else (
+                    f"Okay, I left your cart unchanged ({_cart_amounts(cart_now)})."
+                    if cart_now["items"]
+                    else "Okay, I didn't add anything to your cart."
+                )
+            )
+            return True
+        if kind == "hypothetical":
+            cart_now = _run_tool_and_record(db, user, "view_cart", {}, res)
+            if not cart_now["items"]:
+                res.reply = "Your cart is currently empty — add a dish first and I can calculate any total for you."
+                return True
+            if len(cart_now["items"]) > 1:
+                listing = ", ".join(f"{it['quantity']}× **{it['name']}** (₹{it['unit_price']})" for it in cart_now["items"])
+                res.asked_clarifying_question = True
+                res.reply = f"You have multiple items in your cart ({listing}). Which item should I calculate the total for?"
+                return True
+            target = cart_now["items"][0]
+            cur_qty = int(target["quantity"])
+            hyp_qty = _parse_hypothetical_quantity(low, cur_qty)
+            if hyp_qty == 0:
+                res.reply = (
+                    f"If you removed **{target['name']}**, your cart would be empty (₹0 total). "
+                    "Your cart has not been changed."
+                )
+                return True
+            sub = int(target["unit_price"]) * hyp_qty
+            fee = compute_delivery_fee(sub)
+            fee_txt = "Free delivery" if fee == 0 else f"₹{fee} delivery"
+            res.reply = (
+                f"With **{hyp_qty} × {target['name']}**, the subtotal would be **₹{sub}** ({fee_txt}) = **₹{sub + fee} total**. "
+                "Your cart has not been changed."
+            )
+            return True
+        # Absolute / relative / double -> ALWAYS target exact dish_id in cart!
+        cart_now = _run_tool_and_record(db, user, "view_cart", {}, res)
+        target, clarify = _resolve_cart_target(cart_now, q_intent)
+        if clarify or not target:
+            res.asked_clarifying_question = True
+            res.reply = clarify or "Which dish in your cart should I update?"
+            return True
+        cur_qty = int(target["quantity"])
+        if kind == "absolute":
+            new_qty = int(q_intent["qty"])
+        elif kind == "double":
+            new_qty = cur_qty * 2
+        else:
+            new_qty = max(0, cur_qty + int(q_intent["delta"]))
+        upd = _run_tool_and_record(db, user, "update_cart_item", {"dish_id": target["dish_id"], "quantity": new_qty}, res)
+        if upd.get("blocked"):
+            res.reply = upd["message"]
+            return True
+        c_status = "removed" if new_qty == 0 else "updated"
+        res.cart_summary = _build_cart_summary(upd, c_status)
+        if new_qty == 0:
+            res.reply = f"Removed **{target['name']}** from your cart."
+            return True
+        prev = _run_tool_and_record(db, user, "preview_order", {}, res)
+        fee_txt = "including free delivery" if upd["delivery_fee"] == 0 and upd["subtotal"] > 0 else f"including ₹{upd['delivery_fee']} delivery"
+        hv_note = (
+            f" Note: total **₹{prev['total']}** exceeds **₹2,000**, so I'll need a second confirmation."
+            if (not prev.get("blocked") and prev.get("requires_second_confirmation"))
+            else ""
+        )
+        res.reply = (
+            f"**{target['name']}** ki quantity **{new_qty}** kar di hai. Total **₹{upd['total']}** ({fee_txt}).{hv_note} Reply **yes** to place the order."
+            if hinglish
+            else f"Updated **{target['name']}** to **{new_qty}** portion{'s' if new_qty != 1 else ''}. Your total is **₹{upd['total']}**, {fee_txt}.{hv_note} Reply **yes** to place the order."
+        )
+        return True
+
+    if _CART_QUERY_RE.search(low) and not re.search(r"\b(add|remove|order|buy|clear|update|change|increase|reduce|place)\b", low):
+        cart = _run_tool_and_record(db, user, "view_cart", {}, res)
+        res.cart_summary = _build_cart_summary(cart, "snapshot")
+        res.reply = (
+            ("Aapka cart khaali hai." if not cart["items"] else f"**{cart['restaurant']['name']}** se aapka current cart:")
+            if hinglish
+            else ("Your cart is empty." if not cart["items"] else f"Here's your current cart from **{cart['restaurant']['name']}**:")
+        )
+        return True
+
+    cap, cap_mode = extract_budget_constraint(message)
+    if _MEAL_TWO_RE.search(low) and cap is not None and not mutation:
+        args = {"city": user.city, "sort": "cheapest", "limit": 120, "sample_limit": 100, "max_price": cap}
+        if re.search(r"\b(?:veg|vegetarian)\b", low) and not re.search(r"\bnon[ -]?veg\b", low):
+            args["veg_only"] = True
+        found = _run_tool_and_record(db, user, "search_restaurants", args, res)
+        candidates = []
+        for r in found.get("restaurants", []):
+            if not r["is_open"]:
+                continue
+            dishes = [
+                d for d in r["matching_dishes"]
+                if d.get("safe_for_user") and re.search(r"rice|biryani|thali|dosa|noodle|meal|pizza|burger|roll|khichdi|pulao|sandwich|paratha", d["name"], re.I)
+            ]
+            for i, a in enumerate(dishes):
+                for b in dishes[i:]:
+                    sub = a["price"] + b["price"]
+                    fee = compute_delivery_fee(sub)
+                    eff = sub if cap_mode == "item" else sub + fee
+                    if eff <= cap:
+                        candidates.append((a["id"] == b["id"], sub + fee, r["id"], a["id"], b["id"], r, a, b, sub, fee))
+        if not candidates:
+            basis = "item price" if cap_mode == "item" else "including delivery"
+            res.reply = f"No profile-matching two-item meal found within **₹{cap}** ({basis})."
+            return True
+        _, total, _, _, _, r, a, b, sub, fee = min(candidates, key=lambda c: c[:5])
+        grouped_items: dict[str, dict[str, Any]] = {}
+        for d in (a, b):
+            if d["id"] in grouped_items:
+                grouped_items[d["id"]]["quantity"] += 1
+            else:
+                grouped_items[d["id"]] = {
+                    "dish_name": d["name"],
+                    "quantity": 1,
+                    "unit_price": int(d["price"]),
+                    "veg_type": d.get("veg_type", "veg"),
+                    "allergens": list(d.get("allergens") or []),
+                }
+        res.meal_combo = {
+            "restaurant_name": r["name"],
+            "items": list(grouped_items.values()),
+            "subtotal": int(sub),
+            "delivery_fee": int(fee),
+            "total": int(total),
+            "budget": int(cap),
+            "remaining_budget": int(cap - (sub if cap_mode == "item" else total)),
+            "serving_note": "Serving sizes are not listed in the catalogue, so please confirm whether two portions suit you. Your cart has not been changed.",
+        }
+        res.reply = (
+            f"**{r['name']}** se ₹{cap} ke andar ek verified do-item option mila:"
+            if hinglish
+            else f"Here's a verified two-item option from **{r['name']}** under **₹{cap}**:"
+        )
+        return True
+
+    # Explicit menu request ("show me the menu of Royal Co 19", "what does Royal Co 19 serve")
+    # Skip ordinal references like "menu of the first" so discovery-v2 resolves them.
+    m_menu = re.search(r"\b(?:menu\s+(?:of|for)|what\s+does)\s+([a-z0-9\s]+?)(?:\s+serve)?[.?!]*$", message, re.I)
+    if m_menu and not mutation and not re.match(r"^(?:the\s+)?(?:first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th|last|one|this|that|it)$", m_menu.group(1).strip(), re.I):
+        rname = m_menu.group(1).strip(" .?!")
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, "query": rname, "limit": 120}, res)
+        rest = next((r for r in found.get("restaurants", []) if r["name"].casefold() == rname.casefold()), None)
+        if not rest or not rest["is_open"]:
+            res.reply = f"I couldn't find **{rname}** open in **{user.city}**'s catalogue."
+            return True
+        menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": rest["id"]}, res)
+        safe = sorted([d for d in menu.get("dishes", []) if d.get("safe_for_user")], key=lambda d: (d["price"], d["id"]))
+        if not safe:
+            res.reply = f"No safe dishes are currently listed on **{rest['name']}**'s menu for your profile."
+            return True
+        payload = _attach_verified_cards(db, user, res, [d["id"] for d in safe[:4]], query=rest["name"], sort="cheapest", limit=4)
+        res.reply = f"Here are verified options from **{rest['name']}**'s menu ({len(safe)} safe dishes listed):"
+        if not payload:
+            res.reply += "\n" + "\n".join(_catalogue_line(rest, d) for d in safe[:3])
+        return True
+
+    # Explicit named restaurant: dish lookup, availability check, cheapest / most expensive dish
+    m = re.search(r"\b(?:from|at)\s+(.+?)(?:[.!?]?$|\s+(?:available|under|within|below|for|including|costs?)\b)", message, re.I)
+    if recommend and m and not mutation:
+        name = m.group(1).strip(" .?!")
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, "query": name, "limit": 120}, res)
+        rest = next((r for r in found.get("restaurants", []) if r["name"].casefold() == name.casefold()), None)
+        if not rest or not rest["is_open"]:
+            res.reply = (
+                f"**{name}** ka verified open match **{user.city}** ke catalogue mein nahi mila."
+                if hinglish
+                else f"I couldn't find **{name}** open in **{user.city}**'s catalogue."
+            )
+            return True
+        if re.search(r"\bcheapest\b", low):
+            menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": rest["id"]}, res)
+            safe = sorted([d for d in menu.get("dishes", []) if d.get("safe_for_user")], key=lambda d: (d["price"], d["id"]))
+            if not safe:
+                res.reply = f"No safe dishes are available from **{rest['name']}** for your profile."
+                return True
+            top = safe[0]
+            fee = compute_delivery_fee(top["price"])
+            _attach_verified_cards(db, user, res, [top["id"]], query=rest["name"], sort="cheapest", limit=1)
+            res.reply = f"The cheapest safe dish at **{rest['name']}** is **{top['name']}** at **₹{top['price']}** (total **₹{top['price'] + fee}** incl. {'free delivery' if fee == 0 else f'₹{fee} delivery'})."
+            return True
+        if re.search(r"\bmost\s+expensive|priciest|highest\s+priced\b", low):
+            menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": rest["id"]}, res)
+            safe = sorted([d for d in menu.get("dishes", []) if d.get("safe_for_user")], key=lambda d: (-d["price"], d["id"]))
+            if not safe:
+                res.reply = f"No safe dishes are available from **{rest['name']}** for your profile."
+                return True
+            top = safe[0]
+            fee = compute_delivery_fee(top["price"])
+            _attach_verified_cards(db, user, res, [top["id"]], query=rest["name"], limit=1)
+            res.reply = f"The most expensive safe dish at **{rest['name']}** is **{top['name']}** at **₹{top['price']}** (total **₹{top['price'] + fee}** incl. {'free delivery' if fee == 0 else f'₹{fee} delivery'})."
+            return True
+        dish_query = re.sub(
+            r"^.*?\b(?:suggest|recommend|find|show|is|check)\s+(?:me\s+)?(?:a\s+|an\s+)?",
+            "",
+            message[:m.start()],
+            flags=re.I,
+        ).strip()
+        menu = _run_tool_and_record(db, user, "get_menu", {"restaurant_id": rest["id"], "query": dish_query}, res)
+        m_exact = re.search(r"\b(?:for|at|costs?\s+(?:exactly\s+)?)\s*(?:₹|rs\.?\s*)(\d{2,5})\b", low)
+        exact_p = int(m_exact.group(1)) if m_exact else None
+        rows = [
+            d for d in menu.get("dishes", [])
+            if d.get("safe_for_user")
+            and (exact_p is None or int(d["price"]) == exact_p)
+            and (cap is None or (d["price"] if cap_mode == "item" else d["price"] + compute_delivery_fee(d["price"])) <= cap)
+        ]
+        rows.sort(key=lambda d: (d["price"], d["id"]))
+        if not rows:
+            res.reply = (
+                f"**{dish_query or 'That dish'}**{' for ₹' + str(exact_p) if exact_p else ''} is not available at **{rest['name']}** for your profile."
+            )
+            return True
+        payload = _attach_verified_cards(db, user, res, [rows[0]["id"]], query=dish_query or rest["name"], limit=4)
+        if payload:
+            res.reply = (
+                f"**{rest['name']}** par verified match mil gaya:"
+                if hinglish
+                else f"Here's the verified match from **{rest['name']}**:"
+            )
+        else:
+            res.reply = "Catalogue match:\n" + "\n".join(_catalogue_line(rest, d) for d in rows[:3])
+        return True
+
+    # Exact-price search ("costs exactly ₹100")
+    m_exact_only = re.search(r"\b(?:costs?\s+exactly|exactly)\s*(?:₹|rs\.?\s*)(\d{2,5})\b", low)
+    if m_exact_only and not mutation:
+        target_p = int(m_exact_only.group(1))
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, "max_price": target_p, "limit": 120, "sample_limit": 50}, res)
+        exact_dids: list[str] = []
+        seen_r: set[str] = set()
+        for r in found.get("restaurants", []):
+            if not r.get("is_open") or r["id"] in seen_r:
+                continue
+            for d in r.get("matching_dishes", []):
+                if d.get("safe_for_user") and int(d["price"]) == target_p:
+                    seen_r.add(r["id"])
+                    exact_dids.append(d["id"])
+                    break
+            if len(exact_dids) >= 4:
+                break
+        if not exact_dids:
+            res.reply = f"No safe dish costing exactly **₹{target_p}** is currently available in **{user.city}**."
+            return True
+        _attach_verified_cards(db, user, res, exact_dids, query="", limit=4)
+        res.reply = f"Here {'is a' if len(exact_dids) == 1 else f'are {len(exact_dids)}'} verified dish{'es' if len(exact_dids) != 1 else ''} priced at exactly **₹{target_p}** (before delivery):"
+        return True
+
+    # Impossible / tight explicit budget search without dish keyword -> deterministic check (never over budget!)
+    if recommend and cap is not None and not mutation and re.search(r"\b(something|food|meal|veg|vegetarian|anything|dish|kuch|khana)\b", low):
+        if "cheapest" not in low and not re.search(r"\b(?:dosa|biryani|paneer|idli|vada|rice|noodles|paratha|thali|salad|chaat|pizza|burger|dragon|ice\s+cream)\b", low):
+            args: dict[str, Any] = {"city": user.city, "sort": "cheapest", "limit": 120}
+            veg_req = bool(re.search(r"\b(?:veg|vegetarian)\b", low) and not re.search(r"\bnon[ -]?veg\b", low))
+            if veg_req:
+                args["veg_only"] = True
+            if cap_mode == "item":
+                args["max_price"] = cap
+            else:
+                args["max_total_price"] = cap
+            found = _run_tool_and_record(db, user, "search_restaurants", args, res)
+            options = sorted(
+                [
+                    (d["price"] + compute_delivery_fee(d["price"]), r, d)
+                    for r in found.get("restaurants", [])
+                    if r["is_open"]
+                    for d in r["matching_dishes"]
+                    if d.get("safe_for_user") and ((d["price"] if cap_mode == "item" else d["price"] + compute_delivery_fee(d["price"])) <= cap)
+                ],
+                key=lambda v: v[0],
+            )
+            if not options:
+                basis = "item price" if cap_mode == "item" else "including delivery"
+                res.reply = (
+                    f"**{user.city}** mein **₹{cap}** ({basis}) ke andar koi matching option nahi mila."
+                    if hinglish
+                    else f"No safe matching dish is available in **{user.city}** within **₹{cap}** ({basis})."
+                )
+                return True
+            card_dids: list[str] = []
+            seen_r: set[str] = set()
+            for _tot, rr, dd in options:
+                if rr["id"] not in seen_r:
+                    seen_r.add(rr["id"])
+                    card_dids.append(dd["id"])
+                if len(card_dids) >= 4:
+                    break
+            _attach_verified_cards(db, user, res, card_dids, query="", sort="cheapest", limit=4)
+            basis = "item price" if cap_mode == "item" else "incl. delivery"
+            res.reply = (
+                f"**₹{cap}** ({basis}) ke andar ye verified options mil rahe hain:"
+                if hinglish
+                else f"Here are verified {'vegetarian ' if veg_req else ''}options within **₹{cap}** ({basis}):"
+            )
+            return True
+
+    # Named restaurant existence query ("Find a restaurant called XYZ Nonexistent Restaurant.")
+    m_called = re.search(r"\brestaurant\s+(?:called|named)\s+([a-z0-9\s]+?)[.?!]*$", message, re.I)
+    if m_called and not mutation:
+        rname = m_called.group(1).strip(" .?!")
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, "query": rname, "limit": 120}, res)
+        rest = next((r for r in found.get("restaurants", []) if r["name"].casefold() == rname.casefold()), None)
+        if not rest:
+            res.reply = f"I couldn't find a restaurant called **{rname}** in **{user.city}**'s catalogue."
+            return True
+        if not rest["is_open"]:
+            res.reply = f"**{rest['name']}** is listed in **{user.city}**, but it is currently closed."
+            return True
+        res.reply = f"**{rest['name']}** is open in **{user.city}** ({rest['cuisine']}, {rest['rating']:.1f}★)."
+        return True
+
+    # Out-of-range wording like "one million", "hundred", "lakh" on quantity update -> reject cleanly
+    if re.search(r"\bquantity\b.*\b(?:hundred|thousand|lakh|million|billion|crore)\b", low):
+        res.reply = "Quantity must be between 0 and 50 (0 removes the dish)."
+        return True
+
+    # Cheapest / Hinglish "sasta khana" fast path (skip "its menu" so discovery-v2 handles restaurant menus)
+    if ((recommend and "cheapest" in low and not mutation) or (re.search(r"\bsasta\b|\bsabse\s+sasta\b", low) and not mutation)) and not re.search(r"\bits\s+menu\b", low):
+        args = {"city": user.city, "sort": "cheapest", "limit": 120}
+        veg_req = bool(re.search(r"\b(?:veg|vegetarian)\b", low) and not re.search(r"\bnon[ -]?veg\b", low))
+        if veg_req:
+            args["veg_only"] = True
+        if cap is not None:
+            if cap_mode == "item":
+                args["max_price"] = cap
+            else:
+                args["max_total_price"] = cap
+        found = _run_tool_and_record(db, user, "search_restaurants", args, res)
+        options = sorted(
+            [
+                (d["price"] + compute_delivery_fee(d["price"]), r, d)
+                for r in found.get("restaurants", [])
+                if r["is_open"]
+                for d in r["matching_dishes"]
+                if d.get("safe_for_user") and (cap is None or (d["price"] if cap_mode == "item" else d["price"] + compute_delivery_fee(d["price"])) <= cap)
+            ],
+            key=lambda v: v[0],
+        )
+        if not options:
+            res.reply = "No matching catalogue dish is available within your limits."
+            return True
+        top_total, top_rest, top_dish = options[0]
+        # Distinct restaurants for crisp cards
+        card_dids: list[str] = []
+        seen_r: set[str] = set()
+        for _tot, rr, dd in options:
+            if rr["id"] not in seen_r:
+                seen_r.add(rr["id"])
+                card_dids.append(dd["id"])
+            if len(card_dids) >= 4:
+                break
+        payload = _attach_verified_cards(db, user, res, card_dids, query="", sort="cheapest", limit=4)
+        if payload:
+            res.reply = (
+                f"**{user.city}** mein sabse sasta option **{top_dish['name']}** (**{top_rest['name']}**) hai — **₹{top_total}** total delivery ke saath."
+                if hinglish
+                else f"The lowest-total {'vegetarian ' if veg_req else ''}option in **{user.city}** is **{top_dish['name']}** from **{top_rest['name']}** at **₹{top_total}** including delivery."
+            )
+        else:
+            res.reply = _catalogue_line(top_rest, top_dish) + f"\nTotal ₹{top_total} including delivery."
+        return True
+
+    # Specific nonexistent dish + explicit price ("Show me Dragon Ice Cream for ₹12.")
+    m_for_price = re.search(r"\b(?:show|find|suggest|recommend|get)\s+(?:me\s+)?([a-z][a-z\s]{2,40}?)\s+for\s+(?:₹|rs\.?\s*)(\d{1,5})\b", low)
+    if m_for_price and not mutation:
+        dish_q = m_for_price.group(1).strip()
+        target_p = int(m_for_price.group(2))
+        found = _run_tool_and_record(db, user, "search_restaurants", {"city": user.city, "query": dish_q, "limit": 120}, res)
+        exact = [
+            d["id"]
+            for r in found.get("restaurants", [])
+            if r.get("is_open")
+            for d in r.get("matching_dishes", [])
+            if d.get("safe_for_user") and dish_q in d["name"].lower() and int(d["price"]) == target_p
+        ]
+        if not exact:
+            res.reply = f"I couldn't find **{dish_q.title()}** for **₹{target_p}** in **{user.city}**'s catalogue."
+            return True
+        _attach_verified_cards(db, user, res, exact[:4], query=dish_q, limit=4)
+        res.reply = f"Here's the verified match for **{dish_q.title()}** at **₹{target_p}**:"
+        return True
+
+    return False
+
+
+def _serialize_presentation(res: AgentTurnResult) -> str | None:
+    """Persist read-only structured cards across refresh (never restores actionable order previews)."""
+    payload: dict[str, Any] = {}
+    rr = res.restaurant_results or res.restaurant_results_updated or res.restaurant_empty_state
+    if rr is not None:
+        payload["restaurant_results"] = rr
+    if res.restaurant_comparison is not None:
+        payload["restaurant_comparison"] = res.restaurant_comparison
+    if res.meal_combo is not None:
+        payload["meal_combo"] = res.meal_combo
+    if res.cart_summary is not None:
+        payload["cart_summary"] = res.cart_summary
+    if res.mode:
+        payload["mode"] = res.mode
+    if res.latency_ms:
+        payload["latency_ms"] = res.latency_ms
+    return json.dumps(payload) if payload else None
+
+
 def run_genie_turn(
     db: Session,
     user: User,
@@ -1535,6 +2691,7 @@ def run_genie_turn(
             user_message=message,
             confirm_high_value_flag=confirm_high_value,
             deadline=deadline,
+            language=language,
         )
 
     res = new_attempt()
@@ -1542,6 +2699,16 @@ def run_genie_turn(
     if persist_messages:
         db.add(ChatMessage(user_id=user.id, role="user", content=message, tool_calls_json="[]"))
         db.commit()
+
+    if not confirm_high_value and _correctness_turn(db, user, message, res):
+        res.cart = serialize_cart(db, user)
+        res.latency_ms = int((time.perf_counter() - t0) * 1000)
+        if persist_messages:
+            db.add(ChatMessage(user_id=user.id, role="assistant", content=res.reply,
+                               tool_calls_json=json.dumps([{k: v for k, v in tc.items() if k != "result"} for tc in res.tool_calls]),
+                               presentation_json=_serialize_presentation(res)))
+            db.commit()
+        return res
 
     # Module 02: deterministic restaurant discovery, comparison & ordinal follow-up resolver (zero LLM).
     if settings.ENABLE_RESTAURANT_DISCOVERY_V2 and not confirm_high_value:
@@ -1579,11 +2746,21 @@ def run_genie_turn(
                 if out.get("blocked"):
                     res.reply = out.get("message", "Could not load menu.")
                 else:
-                    dishes = out.get("dishes", [])
-                    top = dishes[:5]
-                    lines = [f"- **{d['name']}** — ₹{d['price']} ({d['veg_type']}, spice {d['spice_level']}/5)" for d in top]
-                    more = f"\n…and {len(dishes) - len(top)} more safe dishes." if len(dishes) > len(top) else ""
-                    res.reply = f"Safe menu at **{disc['restaurant_name']}** ({len(dishes)} dishes):\n" + "\n".join(lines) + more
+                    dishes = list(out.get("dishes", []))
+                    if disc.get("sort") == "cheapest":
+                        dishes.sort(key=lambda d: (int(d["price"]), d["id"]))
+                        top = dishes[0] if dishes else None
+                        if top:
+                            fee = compute_delivery_fee(top["price"])
+                            _attach_verified_cards(db, user, res, [top["id"]], query=disc["restaurant_name"], sort="cheapest", limit=1)
+                            res.reply = f"The cheapest safe dish on **{disc['restaurant_name']}**'s menu is **{top['name']}** at **₹{top['price']}** (total **₹{top['price'] + fee}** incl. {'free delivery' if fee == 0 else f'₹{fee} delivery'})."
+                        else:
+                            res.reply = f"No safe dishes are available on **{disc['restaurant_name']}**'s menu."
+                    else:
+                        top = dishes[:5]
+                        lines = [f"- **{d['name']}** — ₹{d['price']} ({d['veg_type']}, spice {d['spice_level']}/5)" for d in top]
+                        more = f"\n…and {len(dishes) - len(top)} more safe dishes." if len(dishes) > len(top) else ""
+                        res.reply = f"Safe menu at **{disc['restaurant_name']}** ({len(dishes)} dishes):\n" + "\n".join(lines) + more
                 res.mode = "discovery-v2"
             elif kind == "add_dish":
                 out = _run_tool_and_record(db, user, "add_to_cart", {"dish_id": disc["dish_id"], "quantity": 1}, res)
@@ -1591,14 +2768,12 @@ def run_genie_turn(
                     res.refused_unsafe = out.get("error_code") in ("ALLERGEN_VIOLATION", "DIET_VIOLATION", "RESTAURANT_CLOSED")
                     res.reply = out.get("message", "Could not add this dish to your cart.")
                 else:
+                    res.cart_summary = _build_cart_summary(out, "added")
                     price_note = ""
                     added_item = next((i for i in out.get("items", []) if i.get("dish_id") == disc["dish_id"]), None)
                     if added_item and disc.get("expected_price") and added_item["unit_price"] != disc["expected_price"]:
                         price_note = f" (Note: live price is ₹{added_item['unit_price']}, updated from ₹{disc['expected_price']}.)"
-                    res.reply = (
-                        f"Added **{disc['dish_name']}** from **{disc['restaurant_name']}** to your cart.{price_note} "
-                        f"Cart total: **₹{out.get('total', 0)}** (delivery ₹{out.get('delivery_fee', 0)})."
-                    )
+                    res.reply = f"Added **{disc['dish_name']}** from **{disc['restaurant_name']}** to your cart.{price_note}"
                 res.mode = "discovery-v2"
             res.cart = serialize_cart(db, user)
             res.latency_ms = int((time.perf_counter() - t0) * 1000)
@@ -1610,6 +2785,7 @@ def run_genie_turn(
                         role="assistant",
                         content=res.reply,
                         tool_calls_json=json.dumps(stripped_calls),
+                        presentation_json=_serialize_presentation(res),
                     )
                 )
                 db.commit()
@@ -1674,6 +2850,7 @@ def run_genie_turn(
         if errors:
             res.mode = f"deterministic-fallback({','.join(errors)})"
     else:
+        _ground_provider_reply(db, user, res)
         _apply_allergen_refusal_check(user, message, res)
     res.failover_errors = errors + res.failover_errors
     # Tokens spent by providers that failed mid-turn are real cost too.

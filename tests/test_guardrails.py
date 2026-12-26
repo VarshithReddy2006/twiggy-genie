@@ -30,15 +30,15 @@ def test_all_seven_allergens_blocked_in_code(client, db_session):
 
 def test_diet_matrix_enforced_in_code(client, db_session):
     nonveg_dish = (
-        db_session.query(Dish).join(Restaurant).filter(Restaurant.is_open.is_(True), Dish.veg_type == "nonveg").first()
+        db_session.query(Dish).join(Restaurant).filter(Restaurant.is_open.is_(True), Restaurant.city == "Bengaluru", Dish.veg_type == "nonveg").first()
     )
     egg_dish = (
-        db_session.query(Dish).join(Restaurant).filter(Restaurant.is_open.is_(True), Dish.veg_type == "egg").first()
+        db_session.query(Dish).join(Restaurant).filter(Restaurant.is_open.is_(True), Restaurant.city == "Bengaluru", Dish.veg_type == "egg").first()
     )
     non_jain_veg = (
         db_session.query(Dish)
         .join(Restaurant)
-        .filter(Restaurant.is_open.is_(True), Dish.veg_type == "veg", Dish.jain_friendly.is_(False))
+        .filter(Restaurant.is_open.is_(True), Restaurant.city == "Bengaluru", Dish.veg_type == "veg", Dish.jain_friendly.is_(False))
         .first()
     )
 

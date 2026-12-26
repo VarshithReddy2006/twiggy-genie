@@ -31,11 +31,11 @@ def test_agent_multi_turn_preview_confirm_and_hinglish(client):
     full = "".join(d["text"] for e, d in evs if e == "token")
     assert "?" in full
 
-    # Specific safe Hinglish/English request previews cart without placing
+    # Specific safe Hinglish/English ordering request previews cart without placing
     order_req = client.post(
         "/api/chat",
         headers=h,
-        json={"message": "thoda spicy veg khana under 400 in 45 minutes"},
+        json={"message": "order thoda spicy veg khana under 400 in 45 minutes"},
     )
     evs2 = _parse_sse(order_req.text)
     assert any(e == "preview" for e, _ in evs2)

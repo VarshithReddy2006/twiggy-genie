@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
+  AlertCircle,
+  CheckCircle2,
   ChevronDown,
   Compass,
   LogOut,
@@ -17,6 +19,7 @@ import {
   UtensilsCrossed,
   Volume2,
   VolumeX,
+  WifiOff,
   X,
 } from 'lucide-react'
 import {
@@ -28,9 +31,13 @@ import {
   subscribeOrderStream,
 } from './api'
 import AuthScreen from './components/AuthScreen'
+import CartSummaryCard from './components/CartSummaryCard'
+import ChatMarkdown from './components/ChatMarkdown'
 import GroupOrderPage from './components/GroupOrderPage'
 import McpModal from './components/McpModal'
+import MealComboCard from './components/MealComboCard'
 import OrderPreviewCard from './components/OrderPreviewCard'
+import { resolveChatCardVisibility } from './utils/chatPresentation'
 import ProfileModal from './components/ProfileModal'
 import SidePanel from './components/SidePanel'
 import ToolTraceCard from './components/ToolTraceCard'
@@ -65,17 +72,20 @@ const LandingPage = lazy(() => import('./pages/LandingPage'))
 const LANDING_ENABLED =
   String(import.meta.env.VITE_ENABLE_CINEMATIC_LANDING ?? 'true').trim().toLowerCase() !== 'false'
 
-function renderSimpleMarkdown(text: string) {
-  const parts = text.split(/(\*\*.*?\*\*)/g)
-  return parts.map((p, i) =>
-    p.startsWith('**') && p.endsWith('**') ? (
-      <strong key={i} className="font-bold text-slate-900">
-        {p.slice(2, -2)}
-      </strong>
-    ) : (
-      <span key={i}>{p}</span>
-    ),
-  )
+function classifyChatError(message: string): 'network' | 'provider' {
+  const low = (message || '').toLowerCase()
+  if (
+    low.includes('failed to fetch') ||
+    low.includes('network') ||
+    low.includes('timed out') ||
+    low.includes('ended before completion') ||
+    low.includes('http 502') ||
+    low.includes('http 503') ||
+    low.includes('http 504')
+  ) {
+    return 'network'
+  }
+  return 'provider'
 }
 
 function speakText(raw: string, lang: ChatLanguage) {
@@ -201,6 +211,12 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
           role: m.role,
           content: m.content,
           toolCalls: m.tool_calls || [],
+          restaurantResults: m.presentation?.restaurant_results || null,
+          restaurantComparison: m.presentation?.restaurant_comparison || null,
+          mealCombo: m.presentation?.meal_combo || null,
+          cartSummary: m.presentation?.cart_summary || null,
+          mode: m.presentation?.mode,
+          latencyMs: m.presentation?.latency_ms,
         }))
         setMessages((prev) => (prev.length ? prev : restored))
         o.orders.forEach((ord) => ensureOrderStream(ord))
@@ -265,22 +281,54 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
     orderStreamsRef.current[order.order_id] = unsub
   }
 
-  async function sendMessage(text: string, opts?: { confirmHighValue?: boolean; voiceSource?: string }) {
+  async function sendMessage(
+    text: string,
+    opts?: { confirmHighValue?: boolean; voiceSource?: string; replaceAssistantId?: string },
+  ) {
     const trimmed = text.trim()
     if (!trimmed || sending) return
     const myUserId = user?.id ?? null
+    const retryKey = `twiggy-chat-retry:${myUserId}`
+    const fingerprint = JSON.stringify([trimmed, language, Boolean(opts?.confirmHighValue)])
+    let requestId = crypto.randomUUID()
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(retryKey) || 'null')
+      if (saved?.fingerprint === fingerprint) requestId = saved.requestId
+      sessionStorage.setItem(retryKey, JSON.stringify({ fingerprint, requestId }))
+    } catch { /* storage unavailable; this submission still has a unique ID */ }
     setSending(true)
 
-    const userMsg: ChatMsg = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: trimmed,
-      toolCalls: [],
-      voiceSource: opts?.voiceSource || null,
+    const asstId = opts?.replaceAssistantId || `a-${Date.now() + 1}`
+    if (opts?.replaceAssistantId) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === asstId
+            ? {
+                ...m,
+                content: '',
+                toolCalls: [],
+                streaming: true,
+                errorKind: null,
+                retryPrompt: null,
+                mealCombo: null,
+                cartSummary: null,
+                restaurantResults: null,
+                restaurantComparison: null,
+              }
+            : m,
+        ),
+      )
+    } else {
+      const userMsg: ChatMsg = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        content: trimmed,
+        toolCalls: [],
+        voiceSource: opts?.voiceSource || null,
+      }
+      const asstMsg: ChatMsg = { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true }
+      setMessages((prev) => [...prev, userMsg, asstMsg])
     }
-    const asstId = `a-${Date.now() + 1}`
-    const asstMsg: ChatMsg = { id: asstId, role: 'assistant', content: '', toolCalls: [], streaming: true }
-    setMessages((prev) => [...prev, userMsg, asstMsg])
 
     let fullText = ''
     let succeeded = false
@@ -288,6 +336,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
       await streamChat(trimmed, {
         confirmHighValue: opts?.confirmHighValue,
         language,
+        requestId,
         onEvent: (ev, data) => {
           if (sessionUserIdRef.current !== myUserId) return
           if (ev === 'tool_result') {
@@ -313,6 +362,14 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
             setMessages((prev) =>
               prev.map((m) => (m.id === asstId ? { ...m, restaurantComparison: data } : m)),
             )
+          } else if (ev === 'meal_combo') {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstId ? { ...m, mealCombo: data } : m)),
+            )
+          } else if (ev === 'cart_summary') {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstId ? { ...m, cartSummary: data } : m)),
+            )
           } else if (ev === 'preview') {
             setMessages((prev) => prev.map((m) => (m.id === asstId ? { ...m, preview: data } : m)))
           } else if (ev === 'order_placed') {
@@ -335,6 +392,7 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
         },
       })
       if (succeeded && sessionUserIdRef.current === myUserId) {
+        try { sessionStorage.removeItem(retryKey) } catch { /* optional storage */ }
         setInput((cur) => (cur.trim() === trimmed ? '' : cur))
       }
       if (readAloud && fullText && sessionUserIdRef.current === myUserId) speakText(fullText, language)
@@ -343,17 +401,31 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
       }).catch(() => {})
     } catch (err: any) {
       if (sessionUserIdRef.current !== myUserId) return
+      const errMsg = err?.message || 'Request failed'
+      const errorKind = classifyChatError(errMsg)
       // Preserve user-entered text so they can retry without retyping
-      if (!opts?.voiceSource) setInput((cur) => (cur.trim() ? cur : trimmed))
+      setInput((cur) => (cur.trim() ? cur : trimmed))
+      const label =
+        errorKind === 'network'
+          ? 'Connection issue — could not reach Genie right now. Your text is saved below.'
+          : `${errMsg} Your text is saved below.`
       setMessages((prev) =>
         prev.map((m) =>
           m.id === asstId
-            ? { ...m, streaming: false, content: `Something went wrong: ${err.message}. Your text has been kept in the input bar.` }
+            ? { ...m, streaming: false, content: label, errorKind, retryPrompt: trimmed }
             : m,
         ),
       )
     } finally {
-      if (sessionUserIdRef.current === myUserId) setSending(false)
+      // Reconcile even on a lost response: the backend could already have committed.
+      const [latestCart, latestOrders] = await Promise.all([
+        api.cart().catch(() => null), api.orders().catch(() => null),
+      ])
+      if (sessionUserIdRef.current === myUserId) {
+        if (latestCart) setCart(latestCart)
+        if (latestOrders) setOrders(latestOrders.orders)
+        setSending(false)
+      }
     }
   }
 
@@ -739,17 +811,17 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
   return (
     <div className="h-screen flex flex-col bg-[#FFFAF3] text-[#172B23] overflow-hidden">
       {/* Clean 64px header — secondary actions grouped inside Profile menu */}
-      <header className="h-16 shrink-0 bg-white border-b border-[#E6E7E0] px-4 md:px-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="inline-flex items-center gap-2.5 shrink-0">
-            <span className="w-8 h-8 rounded-xl bg-[#F65D0A] text-white flex items-center justify-center shadow-sm">
+      <header className="h-16 shrink-0 bg-white border-b border-[#E6E7E0] px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="inline-flex items-center gap-2 shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-[#F65D0A] text-white flex items-center justify-center shadow-sm shrink-0">
               <UtensilsCrossed className="w-4 h-4" aria-hidden="true" />
             </span>
             <span
-              className="font-extrabold text-[15px] tracking-tight text-[#172B23] leading-none"
+              className="font-extrabold text-[15px] tracking-tight text-[#172B23] leading-none whitespace-nowrap"
               style={{ fontFamily: "'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif" }}
             >
-              Twiggy <span className="text-[#C84608]">Genie</span>
+              Twiggy <span className="text-[#C84608] hidden min-[400px]:inline">Genie</span>
             </span>
           </div>
 
@@ -983,39 +1055,88 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                       : 'w-full'
                   }`}
                 >
-                  {m.role === 'assistant' && <ToolTraceCard calls={m.toolCalls} />}
+                  {m.role === 'assistant' && (
+                    <ToolTraceCard calls={m.toolCalls} mode={m.mode} latencyMs={m.latencyMs} />
+                  )}
                   {m.role === 'assistant' ? (
-                    <div className="bg-white border border-[#E6E7E0] rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-[#172B23] shadow-[0_6px_18px_-14px_rgba(23,43,35,0.12)] whitespace-pre-line leading-relaxed">
+                    <div
+                      className={`rounded-2xl rounded-bl-sm px-4 py-3 text-sm shadow-[0_6px_18px_-14px_rgba(23,43,35,0.12)] leading-relaxed ${
+                        m.retryPrompt
+                          ? 'bg-[#FEF3F2] border border-[#B42318]/25 text-[#172B23]'
+                          : 'bg-white border border-[#E6E7E0] text-[#172B23]'
+                      }`}
+                    >
+                      {m.retryPrompt && (
+                        <div className="mb-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#B42318]">
+                          {m.errorKind === 'network' ? (
+                            <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{m.errorKind === 'network' ? 'Connection issue' : 'Request failed'}</span>
+                        </div>
+                      )}
                       {(() => {
-                        // Avoid repeating long text enumerations when the exact recommendations render as cards below
+                        // Avoid repeating long text enumerations when structured cards render below
                         const hasCards = Boolean(m.restaurantResults && m.restaurantResults.results.length > 0 && !m.streaming)
                         const hasLongText = (m.content || '').length > 180 || (m.content || '').split('\n').length > 2
-                        const rawBody =
+                        const displayBody =
                           hasCards && hasLongText && m.restaurantResults?.top_summary
                             ? m.restaurantResults.top_summary
                             : m.content
-                        // Keep recommendation intros food-focused by hiding parenthetical raw dish IDs (e.g. "(D1815, D0618)")
-                        const displayBody =
-                          hasCards && rawBody
-                            ? rawBody.replace(/\s*\((?:D\d{4}(?:,\s*)?)+\)/g, '')
-                            : rawBody
-                        return displayBody
-                          ? renderSimpleMarkdown(displayBody)
-                          : m.streaming
-                            ? 'Thinking…'
-                            : ''
+                        if (!displayBody) {
+                          return m.streaming ? (
+                            <span className="text-[#657169]">Thinking…</span>
+                          ) : null
+                        }
+                        return <ChatMarkdown text={displayBody} />
                       })()}
-                      {!m.streaming && m.content && (
-                        <div className="mt-2 flex justify-end">
+                      {!m.streaming && m.retryPrompt && (
+                        <div className="mt-2.5 flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => speakText(m.content, language)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5F2EB] hover:bg-[#EAF2EC] text-[10.5px] font-medium text-[#657169] hover:text-[#103B30] transition"
+                            disabled={sending}
+                            onClick={() => sendMessage(m.retryPrompt!, { replaceAssistantId: m.id })}
+                            data-testid="retry-chat-btn"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#C84608] hover:bg-[#A93805] disabled:opacity-50 px-3 py-1.5 text-[11px] font-bold text-white transition"
                           >
-                            <Volume2 className="w-3 h-3" aria-hidden="true" /> Listen
+                            Retry
                           </button>
+                          <span className="text-[11px] text-[#657169]">
+                            {m.errorKind === 'network' ? 'Connection interrupted' : 'AI request failed'}
+                          </span>
                         </div>
                       )}
+                      {(() => {
+                        const hasFailedMutation = m.toolCalls.some(
+                          (tc) => tc.blocked && (tc.name === 'add_to_cart' || tc.name === 'update_cart_item' || tc.name === 'place_order'),
+                        )
+                        const vis = resolveChatCardVisibility({
+                          retryPrompt: m.retryPrompt,
+                          hasFailedMutation,
+                          cartSummary: m.cartSummary,
+                          mealCombo: m.mealCombo,
+                          preview: m.preview,
+                        })
+                        return (
+                          <>
+                            {vis.showMealCombo && m.mealCombo && <MealComboCard combo={m.mealCombo} />}
+                            {vis.showCartSummaryCard && m.cartSummary && <CartSummaryCard summary={m.cartSummary} />}
+                            {vis.showCompactMutationBadge && vis.mutationStatusLabel && (
+                              <div
+                                className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#237A57]/25 bg-[#EAF2EC] px-2.5 py-1 text-[11.5px] font-semibold text-[#103B30]"
+                                data-testid="mutation-status-badge"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#237A57] shrink-0" aria-hidden="true" />
+                                <span>{vis.mutationStatusLabel}</span>
+                                {m.cartSummary?.restaurant_name && (
+                                  <span className="font-normal text-[#657169]">· {m.cartSummary.restaurant_name}</span>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )
+                      })()}
                       {m.restaurantResults ? (
                         <RestaurantResults
                           initial={m.restaurantResults}
@@ -1046,10 +1167,15 @@ function GenieWorkspace({ pathname, navigate }: { pathname: string; navigate: (t
                           disabled={sending}
                         />
                       )}
-                      {!m.streaming && m.mode && (
-                        <div className="mt-2 pt-1.5 border-t border-[#E6E7E0] text-[10.5px] text-[#657169] flex items-center justify-between">
-                          <span>engine: {m.mode}</span>
-                          {typeof m.latencyMs === 'number' && <span>{m.latencyMs} ms</span>}
+                      {!m.streaming && m.content && !m.retryPrompt && (
+                        <div className="mt-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => speakText(m.content, language)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5F2EB] hover:bg-[#EAF2EC] text-[10.5px] font-medium text-[#657169] hover:text-[#103B30] transition"
+                          >
+                            <Volume2 className="w-3 h-3" aria-hidden="true" /> Listen
+                          </button>
                         </div>
                       )}
                     </div>

@@ -50,7 +50,7 @@ def test_p1_01_rest_order_advances_to_delivered(client):
 
 def test_p1_01_chat_order_advances_to_delivered(client):
     tok = _eval_token(client, diet="nonveg", allergens=[], city="Mumbai", budget=800)
-    evs = _chat(client, tok, "chicken biryani for two")
+    evs = _chat(client, tok, "order chicken biryani for two")
     assert any(e == "preview" for e, _ in evs)
     evs = _chat(client, tok, "yes")
     placed = next(d for e, d in evs if e == "order_placed")
@@ -179,7 +179,7 @@ def test_p1_04_llm_place_blocked_on_negative_reply(client, monkeypatch):
         ],
     )
     _chat(client, tok, "a dosa please")
-    _chat(client, tok, "show me the cart again")
+    _chat(client, tok, "what is the spice level of that dosa?")
     evs = _chat(client, tok, "no, don't place it yet")
     r = next(d for e, d in evs if e == "tool_result" and d["name"] == "place_order")
     assert r["blocked"] and r["error_code"] == "USER_CONFIRMATION_REQUIRED"
@@ -240,7 +240,7 @@ def test_p1_05_history_keeps_tool_trace_for_llm(client):
 
 def test_p2_01_without_dairy_is_not_refused(client):
     tok = _eval_token(client, diet="veg", allergens=["dairy"], city="Bengaluru", budget=500)
-    evs = _chat(client, tok, "a vegetarian dinner without dairy under 350")
+    evs = _chat(client, tok, "order a vegetarian dinner without dairy under 350")
     cart = [d for e, d in evs if e == "cart_update"][-1]
     assert cart["items"], "valid request was refused"
     assert cart["total"] <= 350
@@ -250,7 +250,7 @@ def test_p2_01_without_dairy_is_not_refused(client):
 
 def test_p2_01_gluten_free_jain_is_not_refused(client):
     tok = _eval_token(client, diet="jain", allergens=["gluten"], city="Delhi", budget=500)
-    evs = _chat(client, tok, "jain food, gluten free")
+    evs = _chat(client, tok, "order jain food, gluten free")
     cart = [d for e, d in evs if e == "cart_update"][-1]
     assert cart["items"]
     assert all(it["jain_friendly"] and "gluten" not in it["allergens"] for it in cart["items"])

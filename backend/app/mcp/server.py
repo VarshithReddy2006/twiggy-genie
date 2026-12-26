@@ -8,7 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.orm import Session
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend.app.database import SessionLocal
@@ -46,6 +46,7 @@ REQUIRED_MCP_TOOLS: tuple[str, ...] = (
 # Additional tool (not part of the mandatory set): lets MCP clients and Genie lower quantities,
 # remove dishes and therefore replace one dish with another.
 EXTRA_MCP_TOOLS: tuple[str, ...] = ("update_cart_item",)
+VALID_SEARCH_SORTS: frozenset[str] = frozenset({"cheapest", "fastest", "highest_rated", "nearest"})
 
 
 def _tool_result(payload: dict[str, Any]) -> CallToolResult:
@@ -76,6 +77,14 @@ def execute_tool_for_user(db: Session, user: User, tool_name: str, args: dict[st
     a = args or {}
     try:
         if tool_name == "search_restaurants":
+            raw_sort = a.get("sort")
+            sort_val = str(raw_sort).strip().lower() if raw_sort is not None and str(raw_sort).strip() else None
+            if sort_val is not None and sort_val not in VALID_SEARCH_SORTS:
+                return {
+                    "blocked": True,
+                    "error_code": "INVALID_ARGUMENTS",
+                    "message": f"Invalid sort value '{raw_sort}'. Choose one of: {', '.join(sorted(VALID_SEARCH_SORTS))}.",
+                }
             items = search_restaurants_service(
                 db,
                 user,
@@ -90,9 +99,10 @@ def execute_tool_for_user(db: Session, user: User, tool_name: str, args: dict[st
                 max_eta_minutes=int(a["max_eta_minutes"]) if a.get("max_eta_minutes") is not None else None,
                 spice_level_min=int(a["spice_level_min"]) if a.get("spice_level_min") is not None else None,
                 spice_level_max=int(a["spice_level_max"]) if a.get("spice_level_max") is not None else None,
-                sort=str(a["sort"]).strip().lower() if a.get("sort") else None,
+                sort=sort_val,
                 wrap_description_for_llm=True,
                 limit=int(a.get("limit", 12)),
+                sample_limit=min(100, max(1, int(a.get("sample_limit", 3)))),
             )
             return {"restaurants": items, "count": len(items), "user_diet": user.diet}
 
@@ -153,7 +163,7 @@ def execute_tool_for_user(db: Session, user: User, tool_name: str, args: dict[st
 
 
 def create_mcp_server() -> FastMCP:
-    """Create a fresh FastMCP instance with the 8 required Twiggy Genie tools."""
+    """Create a fresh FastMCP instance with the 9 Twiggy Genie tools (8 required + update_cart_item)."""
     mcp = FastMCP(
         name="Twiggy Genie MCP",
         instructions=(
@@ -308,8 +318,7 @@ class MCPBearerAuthMiddleware:
 
         method = scope.get("method", "").upper()
         if method == "OPTIONS":
-            resp = JSONResponse(
-                {},
+            resp = Response(
                 status_code=204,
                 headers={
                     "Access-Control-Allow-Origin": "*",

@@ -191,6 +191,7 @@ def search_restaurants_service(
     include_sample_dishes: bool = True,
     wrap_description_for_llm: bool = False,
     limit: int = 15,
+    sample_limit: int = 3,
 ) -> list[dict[str, Any]]:
     target_city = (city or user.city or "").strip()
     q = db.query(Restaurant)
@@ -279,7 +280,7 @@ def search_restaurants_service(
         else:
             chosen_dishes.sort(key=lambda d: (-d.rating, d.price))
         sample_payload = (
-            [serialize_dish(d, user) for d in chosen_dishes[:3]] if include_sample_dishes else None
+            [{**serialize_dish(d, user), "eta_minutes": compute_eta_minutes(user, r, d.prep_minutes)[1]} for d in chosen_dishes[:sample_limit]] if include_sample_dishes else None
         )
         row = serialize_restaurant(
             r,

@@ -161,6 +161,45 @@ export interface ChatMsg {
   exploreOptions?: ExploreOption[] | null
   restaurantResults?: RestaurantResults | null
   restaurantComparison?: RestaurantComparisonData | null
+  mealCombo?: MealComboPayload | null
+  cartSummary?: CartSummaryPayload | null
+  errorKind?: 'network' | 'provider' | null
+  retryPrompt?: string | null
+}
+
+export interface MealComboItem {
+  dish_name: string
+  quantity: number
+  unit_price: number
+  veg_type?: string
+  allergens?: string[]
+}
+
+export interface MealComboPayload {
+  restaurant_name: string
+  items: MealComboItem[]
+  subtotal: number
+  delivery_fee: number
+  total: number
+  budget?: number | null
+  remaining_budget?: number | null
+  serving_note?: string | null
+}
+
+export interface CartSummaryItem {
+  name: string
+  quantity: number
+  unit_price: number
+  line_total: number
+}
+
+export interface CartSummaryPayload {
+  status: 'added' | 'updated' | 'removed' | 'snapshot'
+  restaurant_name: string | null
+  items: CartSummaryItem[]
+  subtotal: number
+  delivery_fee: number
+  total: number
 }
 
 export interface SuggestionsPayload {
@@ -406,6 +445,7 @@ export interface RestaurantResultItem {
   cart_conflict_restaurant_name: string | null
   diet: 'veg' | 'egg' | 'nonveg' | string
   jain_friendly: boolean
+  allergens?: string[]
   match_type: string
   badges: string[]
   recommendation_reason: string

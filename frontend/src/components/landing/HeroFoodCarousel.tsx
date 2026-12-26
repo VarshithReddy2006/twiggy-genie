@@ -146,7 +146,7 @@ export function HeroPlateDisplay({
             width={900}
             height={900}
             loading="eager"
-            fetchPriority="high"
+            {...({ fetchpriority: 'high' } as Record<string, string>)}
             decoding="sync"
             onError={() => {
               if (imgSrc !== dish.fallbackImage) setImgSrc(dish.fallbackImage)

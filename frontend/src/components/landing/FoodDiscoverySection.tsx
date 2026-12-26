@@ -98,7 +98,7 @@ export default function FoodDiscoverySection({ reducedMotion, onSelectFood }: Pr
                     height={330}
                     loading="lazy"
                     decoding="async"
-                    fetchPriority="low"
+                    {...({ fetchpriority: 'low' } as Record<string, string>)}
                     className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.05]"
                   />
                 </div>

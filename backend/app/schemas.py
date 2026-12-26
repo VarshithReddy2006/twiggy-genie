@@ -191,6 +191,7 @@ class PlaceOrderRequest(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    request_id: str | None = Field(default=None, min_length=16, max_length=64)
     message: str = Field(..., min_length=1, max_length=2000)
     history: list[dict] = Field(default_factory=list)
     confirm_high_value: bool = False
